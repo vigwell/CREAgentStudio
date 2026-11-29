@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Activity, Gauge, Library, Stethoscope, Workflow } from "lucide-react";
+import { Activity, Gauge, Library, Loader2, Stethoscope, Workflow } from "lucide-react";
 import { AppShell } from "./ui/AppShell";
 import { LanguageMenu } from "./ui/LanguageMenu";
 import { EditorSkeleton, ListPageSkeleton, Skeleton } from "./ui/Skeleton";
@@ -21,20 +21,75 @@ import { VOICE_AGENTS } from "./features";
 import { ClinicProfiles } from "./pages/ClinicProfiles";
 import { AgentRuns } from "./pages/AgentRuns";
 
-type MeState = { kind: "loading" } | { kind: "ok"; user: StudioUser } | { kind: "noAccess" } | { kind: "error"; message: string };
+type MeState =
+  | { kind: "loading" }
+  | { kind: "ok"; user: StudioUser }
+  | { kind: "noAccess" }
+  | { kind: "expired" }
+  | { kind: "starting" }
+  | { kind: "failed" };
+
+/** While the Studio wakes up after a quiet period (the database resumes), retry every 5 s for up to 2 minutes. */
+export const START_RETRY_MS = 5_000;
+export const START_MAX_TRIES = 24;
+
+/** Why the first request failed, in the terms the person can act on. */
+export function startFailure(err: unknown): "noAccess" | "expired" | "starting" | "redirecting" | "failed" {
+  if (err instanceof ApiError) {
+    if (err.status === 403) return "noAccess";
+    if (err.status === 401) return "expired";
+    if (err.status >= 500) return "starting";
+    return "failed";
+  }
+  const name = (err as Error | undefined)?.name;
+  // The sign-in page is opening (session ended): nothing to show meanwhile.
+  if (name === "InteractionRequiredAuthError" || (err as Error | undefined)?.message === "signing in") return "redirecting";
+  // Network error (offline, or the server restarting after a deploy).
+  if (err instanceof TypeError) return "starting";
+  return "failed";
+}
 
 export function App({ initialAccount }: { initialAccount: string | null }) {
   const { t } = useTranslation();
   const [me, setMe] = useState<MeState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const tries = useRef(0);
 
   useEffect(() => {
     if (!initialAccount) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     api<{ user: StudioUser }>("/me")
-      .then((r) => setMe({ kind: "ok", user: r.user }))
-      .catch((err) =>
-        setMe(err instanceof ApiError && err.status === 403 ? { kind: "noAccess" } : { kind: "error", message: (err as Error).message }),
-      );
-  }, [initialAccount]);
+      .then((r) => {
+        if (!cancelled) setMe({ kind: "ok", user: r.user });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const why = startFailure(err);
+        if (why === "redirecting") return;
+        if (why === "starting") {
+          tries.current += 1;
+          if (tries.current <= START_MAX_TRIES) {
+            setMe({ kind: "starting" });
+            timer = setTimeout(() => setAttempt((a) => a + 1), START_RETRY_MS);
+            return;
+          }
+          setMe({ kind: "failed" });
+          return;
+        }
+        setMe({ kind: why });
+      });
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [initialAccount, attempt]);
+
+  const retryNow = () => {
+    tries.current = 0;
+    setMe({ kind: "loading" });
+    setAttempt((a) => a + 1);
+  };
 
 
   if (!initialAccount) {
@@ -50,13 +105,51 @@ export function App({ initialAccount }: { initialAccount: string | null }) {
     );
   }
   if (me.kind === "loading") return <ShellSkeleton />;
-  if (me.kind === "noAccess" || me.kind === "error") {
+  if (me.kind === "noAccess") {
     return (
       <Centered>
-        <p className="text-sm text-ink">{me.kind === "noAccess" ? t("app.noAccess") : me.message}</p>
+        <p className="text-sm text-ink">{t("app.noAccess")}</p>
         <button className="btn" onClick={() => void signOut()}>
           {t("app.signOut")}
         </button>
+      </Centered>
+    );
+  }
+  if (me.kind === "expired") {
+    return (
+      <Centered>
+        <h1 className="text-lg font-semibold text-ink">{t("app.expired")}</h1>
+        <p className="text-sm text-ink-muted">{t("app.expiredHint")}</p>
+        <button className="btn btn-primary w-full" onClick={() => void signIn()}>
+          {t("app.signInAgain")}
+        </button>
+      </Centered>
+    );
+  }
+  if (me.kind === "starting") {
+    return (
+      <Centered>
+        <div role="status" aria-live="polite" className="flex flex-col items-center gap-2">
+          <Loader2 size={22} className="animate-spin text-ink-subtle" aria-hidden="true" />
+          <h1 className="text-lg font-semibold text-ink">{t("app.starting")}</h1>
+          <p className="text-sm text-ink-muted">{t("app.startingHint")}</p>
+        </div>
+      </Centered>
+    );
+  }
+  if (me.kind === "failed") {
+    return (
+      <Centered>
+        <h1 className="text-lg font-semibold text-ink">{t("app.loadFailed")}</h1>
+        <p className="text-sm text-ink-muted">{t("app.loadFailedHint")}</p>
+        <div className="flex w-full flex-col gap-2">
+          <button className="btn btn-primary w-full" onClick={retryNow}>
+            {t("app.tryAgain")}
+          </button>
+          <button className="btn btn-ghost w-full" onClick={() => void signOut()}>
+            {t("app.signOut")}
+          </button>
+        </div>
       </Centered>
     );
   }
