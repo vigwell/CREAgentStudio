@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { KnowledgeService } from "./knowledge/service.js";
 import { AppError } from "./errors.js";
+import { isTransientDbError } from "./db/transient.js";
 import { AgentService } from "./agents/service.js";
 import { registerAgentRoutes } from "./agents/routes.js";
 import { RunService } from "./runtime/service.js";
@@ -128,6 +129,10 @@ export function buildApp(deps: AppDeps) {
     const e = err as Error & { statusCode?: number; code?: string };
     if (e instanceof AppError) return reply.code(e.statusCode).send({ error: e.code, message: e.message });
     if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ error: e.code ?? "error", message: e.message });
+    if (isTransientDbError(e)) {
+      req.log.warn({ code: e.code }, "database not available yet");
+      return reply.code(503).header("retry-after", "5").send({ error: "starting", message: "The Studio is starting up. Try again in a moment." });
+    }
     req.log.error({ err: e }, "request failed");
     return reply.code(500).send({ error: "internal", message: "Something went wrong" });
   });

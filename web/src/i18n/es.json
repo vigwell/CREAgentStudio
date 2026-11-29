@@ -11,7 +11,14 @@
     "pageFailedHint": "Algo salió mal al mostrar la página. Su trabajo guardado está a salvo. Inténtelo de nuevo o recargue el Studio.",
     "tryAgain": "Reintentar",
     "reload": "Recargar",
-    "account": "Cuenta: {{name}}"
+    "account": "Cuenta: {{name}}",
+    "expired": "Tu sesión ha caducado",
+    "expiredHint": "Inicia sesión de nuevo para continuar. Tu trabajo guardado está a salvo.",
+    "signInAgain": "Iniciar sesión de nuevo",
+    "starting": "Iniciando el Studio…",
+    "startingHint": "El Studio estuvo inactivo un tiempo y se está reactivando. Suele tardar menos de un minuto.",
+    "loadFailed": "No se pudo cargar el Studio",
+    "loadFailedHint": "Comprueba tu conexión y vuelve a intentarlo. Si sigue ocurriendo, cierra sesión y vuelve a iniciarla."
   },
   "nav": {
     "knowledge": "Biblioteca de conocimiento",

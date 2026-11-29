@@ -11,7 +11,14 @@
     "pageFailedHint": "Un problème est survenu à l’affichage. Votre travail enregistré est en sécurité. Réessayez ou rechargez le Studio.",
     "tryAgain": "Réessayer",
     "reload": "Recharger",
-    "account": "Compte : {{name}}"
+    "account": "Compte : {{name}}",
+    "expired": "Votre session a expiré",
+    "expiredHint": "Reconnectez-vous pour continuer. Votre travail enregistré est en sécurité.",
+    "signInAgain": "Se reconnecter",
+    "starting": "Démarrage du Studio…",
+    "startingHint": "Le Studio était inactif depuis un moment et redémarre. Cela prend généralement moins d'une minute.",
+    "loadFailed": "Le Studio n'a pas pu se charger",
+    "loadFailedHint": "Vérifiez votre connexion et réessayez. Si le problème persiste, déconnectez-vous puis reconnectez-vous."
   },
   "nav": {
     "knowledge": "Bibliothèque de connaissances",
