@@ -172,6 +172,63 @@ export interface PromptRef {
   draftText?: string | null;
 }
 
+// ------------------------------------------------------------ API call blocks and connections
+
+export interface HttpParam {
+  name: string;
+  source: "input" | "node" | "value";
+  field?: string;
+  nodeId?: string;
+  value?: string;
+  sensitive?: boolean;
+}
+export type HttpOutputType = "string" | "number" | "boolean" | "date" | "list" | "record";
+export interface HttpResponseField {
+  name: string;
+  path: string;
+  type: HttpOutputType;
+  sensitive?: boolean;
+}
+export interface HttpConfig {
+  connectionId: string | null;
+  method: "GET" | "POST";
+  path: string;
+  query: HttpParam[];
+  body: HttpParam[];
+  response: HttpResponseField[];
+  noResultWhenEmpty?: string | null;
+}
+export type AuthType = "none" | "api_key" | "bearer" | "basic";
+export interface Connection {
+  id: string;
+  name: string;
+  baseUrl: string;
+  authType: AuthType;
+  authName: string | null;
+  authIn: "header" | "query";
+  username: string | null;
+  hasSecret: boolean;
+  headers: Record<string, string>;
+  timeoutMs: number;
+  retries: number;
+  status: "active" | "disabled";
+  updatedAt: string;
+}
+export interface HttpCallRecord {
+  nodeId: string;
+  connection: string;
+  method: string;
+  path: string;
+  query: Record<string, unknown>;
+  body: unknown;
+  status: number | null;
+  ms: number;
+  attempts: number;
+  result: string;
+  error?: string;
+  response?: unknown;
+}
+
 export interface GraphNode {
   id: string;
   type: string;
@@ -183,6 +240,7 @@ export interface GraphNode {
   knowledgeRevisionId?: string | null;
   clinicProfileId?: string | null;
   outputCategories?: string[];
+  http?: HttpConfig | null;
   position?: { x: number; y: number };
 }
 
@@ -307,6 +365,8 @@ export interface NodeTrace {
   evaluated?: { nodeId: string; field: string; operator: string; expected: unknown; actual: unknown };
   /** AI step outcome: used, nothing_found, no_note, not_configured, unavailable, rejected, budget, prompt_unavailable. */
   ai?: { status: string; fields?: string[]; reason?: string; answer?: string; count?: number; topic?: string; modality?: string };
+  /** API call blocks: the call as made (credentials never; sensitive fields masked). */
+  api?: HttpCallRecord;
 }
 
 export interface RunDetail {

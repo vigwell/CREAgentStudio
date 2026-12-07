@@ -13,6 +13,8 @@ import { effectiveStatus } from "../knowledge/service.js";
 import { BLOCK_BY_TYPE, type AgentKind } from "./blocks.js";
 import { compile, type AgentGraph, type CompileResult, type PromptRef } from "./compiler.js";
 import { OPTIONAL_RULES, type AgentProhibitions } from "./policy.js";
+import { httpInputNames } from "./http.js";
+import { connectionStatuses } from "../connections/service.js";
 
 const AUTHORS = new Set(["admin", "author", "approver"]);
 const APPROVERS = new Set(["admin", "approver"]);
@@ -87,6 +89,8 @@ export function inputFieldsOf(manifest: unknown): string[] | null {
     if (["patient_service", "protocol_lookup", "guidance_lookup", "decision"].some((t) => types.has(t))) GENERAL_FIELDS.forEach((f) => out.add(f));
     if (types.has("anatomy_detection")) ["ageYears", "pediatric", "clinicalNote"].forEach((f) => out.add(f));
     if (types.has("acr_topic_detection")) ["clinicalNote", "priors", "labs", "diagnoses"].forEach((f) => out.add(f));
+    // API call blocks: the run inputs they send (e.g. patientId, department, date).
+    for (const n of m?.nodes ?? []) for (const f of httpInputNames(n.http)) out.add(f);
     if (!out.size) out.add("clinicalNote");
     return [...out];
   } catch {
@@ -217,7 +221,8 @@ export class AgentService {
     const g = agent.draft.graph;
     const knowledgeIds = [...new Set(g.nodes.flatMap((n) => (n.knowledgeRevisionId ? [n.knowledgeRevisionId] : [])))];
     const profileIds = [...new Set(g.nodes.flatMap((n) => (n.clinicProfileId ? [n.clinicProfileId] : [])))];
-    const { knowledge, clinicProfiles } = await withTenant(this.db, user.tenantId, async (tx) => {
+    const connectionIds = [...new Set(g.nodes.flatMap((n) => (n.type === "http_request" && n.http?.connectionId ? [n.http.connectionId] : [])))];
+    const { knowledge, clinicProfiles, connections } = await withTenant(this.db, user.tenantId, async (tx) => {
       const k = new Map<string, { status: string; kind: string }>();
       const p = new Map<string, { status: string }>();
       for (const id of knowledgeIds.filter((x) => /^[0-9a-f-]{36}$/i.test(x))) {
@@ -232,7 +237,7 @@ export class AgentService {
         const row = (await new sql.Request(tx).input("id", sql.UniqueIdentifier, id).query("SELECT status FROM studio.clinic_exam_profiles WHERE id = @id")).recordset[0];
         if (row) p.set(id, { status: row.status });
       }
-      return { knowledge: k, clinicProfiles: p };
+      return { knowledge: k, clinicProfiles: p, connections: await connectionStatuses(tx, connectionIds) };
     });
     const result = compile(g, {
       agentId: agent.id,
@@ -243,6 +248,7 @@ export class AgentService {
       prohibitions: agent.draft.prohibitions,
       knowledge,
       clinicProfiles,
+      connections,
       aiModel: this.aiModel,
     });
     return { ...result, draftVersion: agent.draft.version };

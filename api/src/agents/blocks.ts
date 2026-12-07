@@ -4,6 +4,7 @@
  * Each block has a typed output contract; inputs bind explicitly to an upstream
  * block's output field. No expressions, scripts or URLs anywhere.
  */
+import { HTTP_FIXED_OUTPUTS, HTTP_PORTS, httpOutputs, type HttpConfig } from "./http.js";
 import { DEFAULT_ANATOMY_PROMPT, DEFAULT_SELECTION_PROMPT } from "../runtime/mriPrompts.js";
 import { DEFAULT_ACR_RULES_PROMPT_CT, DEFAULT_ACR_RULES_PROMPT_MRI, DEFAULT_ACR_TOPIC_PROMPT } from "../runtime/acrPrompts.js";
 
@@ -30,6 +31,8 @@ export interface BlockDef {
   knowledgeKind?: "device_protocol" | "clinical_rule" | "reference_document";
   terminal?: boolean;
   start?: boolean;
+  /** Outputs come from the block's own configuration (HTTP block: the mapped response). */
+  dynamicOutputs?: boolean;
   /** Always an AI step (no deterministic mode). */
   aiRequired?: boolean;
   /** Prompt used when the author leaves the prompt empty (frozen into the manifest). */
@@ -160,6 +163,17 @@ export const BLOCKS: readonly BlockDef[] = Object.freeze([
     knowledgeKind: "clinical_rule",
     defaultPrompts: Object.freeze({ ct: DEFAULT_ACR_RULES_PROMPT_CT, mri: DEFAULT_ACR_RULES_PROMPT_MRI }),
   },
+  // ---------------------------------------------------------------- external API (phase 1)
+  {
+    type: "http_request",
+    kinds: ["cds", "voice"],
+    label: "API call",
+    ports: HTTP_PORTS,
+    // status and ok always; the mapped response fields are added per block (nodeOutputs).
+    outputs: HTTP_FIXED_OUTPUTS,
+    aiCapable: false,
+    dynamicOutputs: true,
+  },
   { type: "instruction", kinds: ["cds"], label: "Instruction / finding", ports: ["out"], outputs: [{ name: "finding", type: "record" }], aiCapable: false },
   { type: "final_synthesis", kinds: ["cds"], label: "Final synthesis", ports: [], outputs: [{ name: "summary", type: "record" }], aiCapable: true, terminal: true },
   // ---------------------------------------------------------------- Voice scheduling (rev 9)
@@ -183,6 +197,12 @@ export const BLOCKS: readonly BlockDef[] = Object.freeze([
 ] satisfies BlockDef[]);
 
 export const BLOCK_BY_TYPE: ReadonlyMap<string, BlockDef> = new Map(BLOCKS.map((b) => [b.type, b]));
+
+/** A block's outputs: the type's fixed contract, or (HTTP block) its mapped response. */
+export function nodeOutputs(node: { type: string; http?: HttpConfig | null }): readonly OutputField[] {
+  if (node.type === "http_request") return httpOutputs(node.http);
+  return BLOCK_BY_TYPE.get(node.type)?.outputs ?? [];
+}
 
 /** Typed decision operators (spec §05 evaluator; the demo subset eq, neq, exists, gt, lt). */
 export const OPERATORS = ["eq", "neq", "exists", "gt", "gte", "lt", "lte", "in"] as const;

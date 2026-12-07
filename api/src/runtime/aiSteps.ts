@@ -20,7 +20,20 @@
 import type { AiClient } from "./aiClient.js";
 import { AiError } from "./aiClient.js";
 import { MANDATORY_RULES } from "../agents/policy.js";
-import { execute, type Fact, type InputSnapshot, type KnowledgeBinding, type Manifest, type ProtocolAiResults, type RunResult } from "./engine.js";
+import { createHash } from "node:crypto";
+import {
+  execute,
+  type Fact,
+  type HttpCallResult,
+  type HttpRequestSpec,
+  type HttpResults,
+  type InputSnapshot,
+  type KnowledgeBinding,
+  type Manifest,
+  type ProtocolAiResults,
+  type RunResult,
+} from "./engine.js";
+import { callConnection, type CallDeps, type ConnectionForCall } from "./httpCall.js";
 import {
   DEFAULT_ANATOMY_PROMPT,
   DEFAULT_SELECTION_PROMPT,
@@ -313,6 +326,55 @@ export interface RunOptions {
   useAi?: boolean;
   /** Active execution budget for the whole run (spec: 30 s). */
   activeBudgetMs?: number;
+  /** API call blocks: the connections this run may use; without it, calls are reported as not configured. */
+  http?: {
+    connections: Map<string, ConnectionForCall & { status: string }>;
+    /** The run's idempotency key: each POST gets one derived from it (same run = same key). */
+    idempotencyKey: string;
+    /** Time for all API calls of the run (default 45 s). */
+    budgetMs?: number;
+    deps?: CallDeps;
+  };
+}
+
+/** At most this many API calls in one run. */
+export const MAX_HTTP_CALLS = 10;
+
+function httpNotMade(req: HttpRequestSpec, connection: string, result: string, error: string): HttpCallResult {
+  return {
+    status: null,
+    json: undefined,
+    error,
+    record: { nodeId: req.nodeId, connection, method: req.method, path: req.path, query: {}, body: null, status: null, ms: 0, attempts: 0, result, error },
+  };
+}
+
+/** The engine, then each API call it stops at, then the engine again with the answer (deterministic replay). */
+async function executeWithHttp(
+  manifest: Manifest,
+  snapshot: InputSnapshot,
+  knowledge: Map<string, KnowledgeBinding>,
+  protocolAi: ProtocolAiResults,
+  opts: RunOptions,
+): Promise<RunResult> {
+  const results: HttpResults = new Map();
+  let result = execute(manifest, snapshot, knowledge, protocolAi, results);
+  const deadline = Date.now() + (opts.http?.budgetMs ?? 45_000);
+  for (let i = 0; result.pendingHttp && i < MAX_HTTP_CALLS; i++) {
+    const req = result.pendingHttp;
+    const node = manifest.nodes.find((n) => n.id === req.nodeId);
+    const conn = opts.http?.connections.get(req.connectionId.toLowerCase());
+    let r: HttpCallResult;
+    if (!opts.http || !conn || !node?.http) r = httpNotMade(req, conn?.name ?? "", "not_configured", "The connection is not available");
+    else if (conn.status !== "active") r = httpNotMade(req, conn.name, "not_configured", conn.status === "disabled" ? "The connection is disabled" : "The connection's credential can't be read");
+    else {
+      const key = createHash("sha256").update(`${opts.http.idempotencyKey}|${req.nodeId}`).digest("hex").slice(0, 40);
+      r = await callConnection(conn, req, node.http, { idempotencyKey: key, timeLeftMs: deadline - Date.now(), deps: opts.http.deps });
+    }
+    results.set(req.nodeId, r);
+    result = execute(manifest, snapshot, knowledge, protocolAi, results);
+  }
+  return result;
 }
 
 /** Below this, an AI call isn't started (it couldn't finish in time). */
@@ -462,7 +524,7 @@ export async function runAgent(
     }
   }
 
-  const result = execute(manifest, effective, knowledge, protocolAi);
+  const result = await executeWithHttp(manifest, effective, knowledge, protocolAi, opts);
 
   // 2. Summary wording (after the engine, over the policy-filtered findings).
   const synthNode = nodes.find((n) => n.type === "final_synthesis" && n.executionKind === "ai");

@@ -30,7 +30,8 @@
     "collapse": "Contraer barra lateral",
     "expand": "Expandir barra lateral",
     "runs": "Inspector de ejecuciones",
-    "monitoring": "Supervisión"
+    "monitoring": "Supervisión",
+    "connections": "Conexiones"
   },
   "roles": {
     "admin": "Administrador",
@@ -305,7 +306,15 @@
       "failed": "No se pudo leer el escaneo: {{message}}",
       "hint": "PDF o imagen, hasta 30 MB. Lo lee el OCR de CRE; el texto sustituye la nota."
     },
-    "contextHint": "Opcional. Se envía con la derivación a los pasos ACR."
+    "contextHint": "Opcional. Se envía con la derivación a los pasos ACR.",
+    "apiInputHint": "Lo envía un bloque de llamada a API",
+    "apiTiming_one": "{{ms}} ms",
+    "apiTiming_other": "{{ms}} ms, {{count}} intentos",
+    "apiDetails": "Solicitud y respuesta",
+    "apiMasked": "Las credenciales nunca se registran; los campos sensibles se ocultan.",
+    "apiQuery": "Consulta",
+    "apiBody": "Cuerpo",
+    "apiResponse": "Respuesta"
   },
   "theme": {
     "system": "Tema: según el sistema",
@@ -339,7 +348,8 @@
     "anatomy_detection": "Detección de anatomía (IA, derivación)",
     "protocol_selection": "Selección de protocolo (IA, derivación)",
     "acr_topic_detection": "Detección del tema ACR (IA, derivación)",
-    "acr_rule_selection": "Selección de reglas ACR (IA, derivación)"
+    "acr_rule_selection": "Selección de reglas ACR (IA, derivación)",
+    "http_request": "Llamada a API"
   },
   "fields": {
     "indicationCode": "Código de indicación",
@@ -396,7 +406,9 @@
     "recommendedExam": "Estudio recomendado",
     "Rule ID": "ID de regla",
     "ACR Topic": "Tema ACR",
-    "Modality": "Modalidad"
+    "Modality": "Modalidad",
+    "status": "Estado HTTP",
+    "ok": "Correcto"
   },
   "values": {
     "true": "Sí",
@@ -522,7 +534,17 @@
       }
     },
     "noAnatomy": "No se determinó la anatomía, así que no se selecciona ningún protocolo.",
-    "noAcrTopic": "No se determinó un tema ACR, así que no se selecciona ninguna regla."
+    "noAcrTopic": "No se determinó un tema ACR, así que no se selecciona ninguna regla.",
+    "api": {
+      "notFound": "No se encontró nada (HTTP 404).",
+      "http_error": "El sistema de la clínica respondió con un error (HTTP {{status}}).",
+      "timeout": "El sistema de la clínica no respondió a tiempo.",
+      "network": "No se pudo acceder al sistema de la clínica.",
+      "blocked": "Llamada rechazada: solo se permiten direcciones HTTPS públicas de la conexión.",
+      "too_large": "La respuesta supera 1 MB.",
+      "bad_json": "La respuesta no es JSON válido.",
+      "not_configured": "No se hizo la llamada: la conexión no está disponible."
+    }
   },
   "inspector": {
     "title": "Inspector de ejecuciones",
@@ -678,5 +700,91 @@
       "no_candidates": "Nada en la tabla",
       "not_run": "No ejecutado (prueba de versión)"
     }
+  },
+  "ports": {
+    "success": "éxito",
+    "no_result": "sin resultado",
+    "failed": "falló",
+    "yes": "sí",
+    "no": "no"
+  },
+  "http": {
+    "connection": "Conexión",
+    "noConnections": "Aún no hay conexiones; un administrador las añade en Conexiones.",
+    "manageConnections": "Abrir Conexiones",
+    "method": "Método",
+    "path": "Ruta",
+    "query": "Parámetros de consulta",
+    "body": "Cuerpo JSON",
+    "fieldName": "Nombre del campo",
+    "remove": "Quitar",
+    "source": "Valor de",
+    "sourceInput": "Entrada de la ejecución",
+    "sourceNode": "Bloque anterior",
+    "sourceValue": "Valor fijo",
+    "inputName": "Nombre de la entrada (en Ejecuciones de prueba)",
+    "fixedValue": "Valor",
+    "sensitive": "Sensible (oculto en registros)",
+    "addField": "Añadir campo",
+    "response": "Campos de la respuesta",
+    "responseHint": "Cada uno se convierte en una salida tipada que usan bloques y decisiones posteriores. Ejemplos de ruta: slots, data.firstSlot.id, slots[].time.",
+    "outputName": "Nombre de la salida",
+    "jsonPath": "Ruta JSON",
+    "type": "Tipo",
+    "types": {
+      "string": "Texto",
+      "number": "Número",
+      "boolean": "Sí/no",
+      "date": "Fecha",
+      "list": "Lista",
+      "record": "Registro"
+    },
+    "addOutput": "Añadir salida",
+    "noResult": "Salida \"sin resultado\"",
+    "noResultHint": "Se toma con HTTP 404 o 204, o cuando la salida elegida falta o está vacía.",
+    "noResultOnly404": "Solo con HTTP 404 o 204",
+    "noResultWhen": "Cuando {{name}} está vacío"
+  },
+  "connections": {
+    "title": "Conexiones",
+    "intro": "Sistemas de la clínica a los que pueden llamar los bloques de API. Las credenciales se guardan cifradas y no se vuelven a mostrar.",
+    "addDemo": "Añadir API de clínica de demostración",
+    "new": "Nueva conexión",
+    "adminsOnly": "Solo los administradores pueden añadir o cambiar conexiones.",
+    "name": "Nombre",
+    "baseUrl": "Dirección base",
+    "baseUrlHint": "Solo HTTPS; el bloque añade su ruta después de esta dirección.",
+    "authType": "Autenticación",
+    "auth": {
+      "none": "Ninguna",
+      "api_key": "Clave de API",
+      "bearer": "Bearer token",
+      "basic": "Basic (usuario y contraseña)"
+    },
+    "authName": "Nombre de la cabecera o parámetro",
+    "authIn": "Se envía en",
+    "inHeader": "Cabecera",
+    "inQuery": "Consulta",
+    "username": "Usuario",
+    "secret": "Credencial",
+    "secretKeep": "Guardada. Déjala vacía para conservarla; escribe una nueva para sustituirla.",
+    "secretHint": "Se guarda cifrada; no se puede volver a ver.",
+    "timeout": "Tiempo de espera (segundos)",
+    "retries": "Reintentos",
+    "statusLabel": "Estado",
+    "status": {
+      "active": "Activa",
+      "disabled": "Desactivada"
+    },
+    "headers": "Cabeceras fijas",
+    "headersHint": "Se envían en cada llamada. No para credenciales: usa Autenticación.",
+    "headerName": "Cabecera",
+    "headerValue": "Valor",
+    "addHeader": "Añadir cabecera",
+    "save": "Guardar conexión",
+    "empty": "Aún no hay conexiones.",
+    "secretStored": "Credencial guardada",
+    "secretMissing": "Sin credencial",
+    "edit": "Editar"
   }
 }

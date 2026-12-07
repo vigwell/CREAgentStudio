@@ -7,6 +7,23 @@ import { MANDATORY_RULES, OPTIONAL_RULES, OUTPUT_CATEGORIES } from "./policy.js"
 import { AgentService, type DraftInput, type ProfileInput } from "./service.js";
 
 const Prompt = z.object({ promptId: z.string().nullable().optional(), revisionId: z.string().nullable().optional(), draftText: z.string().max(20_000).nullable().optional() });
+const HttpParam = z.object({
+  name: z.string().max(40),
+  source: z.enum(["input", "node", "value"]),
+  field: z.string().max(40).optional(),
+  nodeId: z.string().max(64).optional(),
+  value: z.string().max(500).optional(),
+  sensitive: z.boolean().optional(),
+});
+const Http = z.object({
+  connectionId: z.string().nullable(),
+  method: z.enum(["GET", "POST"]),
+  path: z.string().max(300),
+  query: z.array(HttpParam).max(20),
+  body: z.array(HttpParam).max(30),
+  response: z.array(z.object({ name: z.string().max(40), path: z.string().max(200), type: z.enum(["string", "number", "boolean", "date", "list", "record"]), sensitive: z.boolean().optional() })).max(30),
+  noResultWhenEmpty: z.string().max(40).nullable().optional(),
+});
 const Node = z.object({
   id: z.string(),
   type: z.string(),
@@ -18,6 +35,7 @@ const Node = z.object({
   knowledgeRevisionId: z.string().nullable().optional(),
   clinicProfileId: z.string().nullable().optional(),
   outputCategories: z.array(z.string()).optional(),
+  http: Http.nullable().optional(),
   position: z.object({ x: z.number(), y: z.number() }).optional(),
 });
 const Draft = z.object({

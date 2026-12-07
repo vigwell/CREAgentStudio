@@ -30,6 +30,8 @@ const schema = z.object({
   // CRE protocol service, for scanned referrals (upload + OCR), the same one CRE web uses (the dev
   // API management has no CRE service). The user's CRE token is used.
   CRE_API_BASE_URL: z.string().url().default("https://prod-cre-apim.azure-api.net/CreReportingMicroservice"),
+  // Encrypts clinic connection credentials (API call blocks): 32 random bytes, base64. Empty = credentials can't be stored.
+  CONNECTION_SECRET_KEY: z.string().optional(),
   // Built web app served by this server (web/dist). Empty = API only. Default: ../web/dist when it exists.
   WEB_DIR: z
     .string()

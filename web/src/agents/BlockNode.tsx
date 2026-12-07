@@ -34,7 +34,7 @@ export function BlockNode({ data, selected }: NodeProps<BlockFlowNode>) {
           style={{ top: `${((i + 1) / (ports.length + 1)) * 100}%` }}
           title={p}
         >
-          {ports.length > 1 && <span className="pointer-events-none absolute start-3 -top-2 text-[10px] font-semibold text-ink-subtle">{p}</span>}
+          {ports.length > 1 && <span className="pointer-events-none absolute start-3 -top-2 whitespace-nowrap text-[10px] font-semibold text-ink-subtle">{t(`ports.${p}`, { defaultValue: p })}</span>}
         </Handle>
       ))}
     </div>

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Background, Controls, ReactFlow, applyNodeChanges, type Connection, type Edge, type NodeChange } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { api, ApiError, type Agent, type AgentDraft, type Catalog, type ClinicProfile, type CompileResult, type SourceSummary, type StudioUser } from "../api/client";
+import { api, ApiError, type Agent, type AgentDraft, type Catalog, type ClinicProfile, type CompileResult, type Connection as ApiConnection, type SourceSummary, type StudioUser } from "../api/client";
 import { ErrorNote } from "../components/ErrorNote";
 import { invalidate, setQueryData, useQuery } from "../api/query";
 import { EditorSkeleton } from "../ui/Skeleton";
@@ -27,10 +27,12 @@ export function AgentEditor({ user }: { user: StudioUser }) {
   const agentQ = useQuery<Agent>(`/agents/${agentId}`);
   const sourcesQ = useQuery<{ sources: SourceSummary[] }>("/knowledge/sources");
   const profilesQ = useQuery<{ profiles: ClinicProfile[] }>("/clinic-profiles");
+  const connectionsQ = useQuery<{ connections: ApiConnection[] }>("/connections");
   const catalog = catalogQ.data ?? null;
   const agent = agentQ.data ?? null;
   const sources = sourcesQ.data?.sources ?? [];
   const profiles = profilesQ.data?.profiles ?? [];
+  const connections = connectionsQ.data?.connections ?? [];
   const [draft, setDraft] = useState<AgentDraft | null>(null);
   const [pending, setPending] = useState<"save" | "compile" | "freeze" | null>(null);
   const [compiled, setCompiled] = useState<CompileResult | null>(null);
@@ -330,6 +332,7 @@ export function AgentEditor({ user }: { user: StudioUser }) {
               catalog={catalog}
               sources={sources}
               profiles={profiles}
+              connections={connections}
               issues={issues.get(selectedNode.id) ?? []}
               readOnly={readOnly}
               onChange={(patch) => setGraph((g) => updateNode(g, selectedNode.id, patch))}

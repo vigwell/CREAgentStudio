@@ -30,7 +30,8 @@
     "collapse": "Réduire la barre latérale",
     "expand": "Développer la barre latérale",
     "runs": "Inspecteur d’exécutions",
-    "monitoring": "Suivi"
+    "monitoring": "Suivi",
+    "connections": "Connexions"
   },
   "roles": {
     "admin": "Administrateur",
@@ -305,7 +306,15 @@
       "failed": "Le scan n’a pas pu être lu : {{message}}",
       "hint": "PDF ou image, jusqu’à 30 Mo. Lu par l’OCR de CRE ; le texte remplace la note."
     },
-    "contextHint": "Facultatif. Envoyé avec la demande aux étapes ACR."
+    "contextHint": "Facultatif. Envoyé avec la demande aux étapes ACR.",
+    "apiInputHint": "Envoyé par un bloc d'appel d'API",
+    "apiTiming_one": "{{ms}} ms",
+    "apiTiming_other": "{{ms}} ms, {{count}} tentatives",
+    "apiDetails": "Requête et réponse",
+    "apiMasked": "Les identifiants ne sont jamais enregistrés ; les champs sensibles sont masqués.",
+    "apiQuery": "Requête",
+    "apiBody": "Corps",
+    "apiResponse": "Réponse"
   },
   "theme": {
     "system": "Thème : selon le système",
@@ -339,7 +348,8 @@
     "anatomy_detection": "Détection de l’anatomie (IA, demande)",
     "protocol_selection": "Choix du protocole (IA, demande)",
     "acr_topic_detection": "Détection du thème ACR (IA, demande)",
-    "acr_rule_selection": "Sélection des règles ACR (IA, demande)"
+    "acr_rule_selection": "Sélection des règles ACR (IA, demande)",
+    "http_request": "Appel d'API"
   },
   "fields": {
     "indicationCode": "Code d’indication",
@@ -396,7 +406,9 @@
     "recommendedExam": "Examen recommandé",
     "Rule ID": "ID de règle",
     "ACR Topic": "Thème ACR",
-    "Modality": "Modalité"
+    "Modality": "Modalité",
+    "status": "Statut HTTP",
+    "ok": "Réussi"
   },
   "values": {
     "true": "Oui",
@@ -522,7 +534,17 @@
       }
     },
     "noAnatomy": "Aucune anatomie n’a été déterminée, donc aucun protocole n’est choisi.",
-    "noAcrTopic": "Aucun thème ACR n’a été déterminé ; aucune règle n’est donc choisie."
+    "noAcrTopic": "Aucun thème ACR n’a été déterminé ; aucune règle n’est donc choisie.",
+    "api": {
+      "notFound": "Rien trouvé (HTTP 404).",
+      "http_error": "Le système de la clinique a répondu par une erreur (HTTP {{status}}).",
+      "timeout": "Le système de la clinique n'a pas répondu à temps.",
+      "network": "Le système de la clinique est injoignable.",
+      "blocked": "Appel refusé : seules les adresses HTTPS publiques de la connexion sont autorisées.",
+      "too_large": "La réponse dépasse 1 Mo.",
+      "bad_json": "La réponse n'est pas un JSON valide.",
+      "not_configured": "L'appel n'a pas été fait : la connexion n'est pas disponible."
+    }
   },
   "inspector": {
     "title": "Inspecteur d’exécutions",
@@ -678,5 +700,91 @@
       "no_candidates": "Rien dans le tableau",
       "not_run": "Non exécuté (test de version)"
     }
+  },
+  "ports": {
+    "success": "succès",
+    "no_result": "aucun résultat",
+    "failed": "échec",
+    "yes": "oui",
+    "no": "non"
+  },
+  "http": {
+    "connection": "Connexion",
+    "noConnections": "Aucune connexion pour l'instant ; un administrateur les ajoute dans Connexions.",
+    "manageConnections": "Ouvrir Connexions",
+    "method": "Méthode",
+    "path": "Chemin",
+    "query": "Paramètres de requête",
+    "body": "Corps JSON",
+    "fieldName": "Nom du champ",
+    "remove": "Retirer",
+    "source": "Valeur issue de",
+    "sourceInput": "Entrée de l'exécution",
+    "sourceNode": "Bloc précédent",
+    "sourceValue": "Valeur fixe",
+    "inputName": "Nom de l'entrée (affiché dans les exécutions de test)",
+    "fixedValue": "Valeur",
+    "sensitive": "Sensible (masqué dans les journaux)",
+    "addField": "Ajouter un champ",
+    "response": "Champs de la réponse",
+    "responseHint": "Chacun devient une sortie typée utilisable par les blocs et décisions suivants. Exemples de chemin : slots, data.firstSlot.id, slots[].time.",
+    "outputName": "Nom de la sortie",
+    "jsonPath": "Chemin JSON",
+    "type": "Type",
+    "types": {
+      "string": "Texte",
+      "number": "Nombre",
+      "boolean": "Oui/non",
+      "date": "Date",
+      "list": "Liste",
+      "record": "Enregistrement"
+    },
+    "addOutput": "Ajouter une sortie",
+    "noResult": "Sortie « aucun résultat »",
+    "noResultHint": "Prise sur HTTP 404 ou 204, ou quand la sortie choisie est absente ou vide.",
+    "noResultOnly404": "Seulement sur HTTP 404 ou 204",
+    "noResultWhen": "Quand {{name}} est vide"
+  },
+  "connections": {
+    "title": "Connexions",
+    "intro": "Les systèmes de la clinique que les blocs d'appel d'API peuvent joindre. Les identifiants sont chiffrés et ne sont plus jamais affichés.",
+    "addDemo": "Ajouter l'API de démonstration",
+    "new": "Nouvelle connexion",
+    "adminsOnly": "Seuls les administrateurs peuvent ajouter ou modifier des connexions.",
+    "name": "Nom",
+    "baseUrl": "Adresse de base",
+    "baseUrlHint": "HTTPS uniquement ; le bloc ajoute son chemin après cette adresse.",
+    "authType": "Authentification",
+    "auth": {
+      "none": "Aucune",
+      "api_key": "Clé d'API",
+      "bearer": "Bearer token",
+      "basic": "Basic (utilisateur et mot de passe)"
+    },
+    "authName": "Nom de l'en-tête ou du paramètre",
+    "authIn": "Envoyée dans",
+    "inHeader": "En-tête",
+    "inQuery": "Requête",
+    "username": "Nom d'utilisateur",
+    "secret": "Identifiant secret",
+    "secretKeep": "Enregistré. Laissez vide pour le conserver ; saisissez-en un nouveau pour le remplacer.",
+    "secretHint": "Enregistré chiffré ; il ne peut plus être affiché.",
+    "timeout": "Délai (secondes)",
+    "retries": "Nouvelles tentatives",
+    "statusLabel": "Statut",
+    "status": {
+      "active": "Active",
+      "disabled": "Désactivée"
+    },
+    "headers": "En-têtes fixes",
+    "headersHint": "Envoyés à chaque appel. Pas pour les identifiants : utilisez Authentification.",
+    "headerName": "En-tête",
+    "headerValue": "Valeur",
+    "addHeader": "Ajouter un en-tête",
+    "save": "Enregistrer la connexion",
+    "empty": "Aucune connexion pour l'instant.",
+    "secretStored": "Identifiant enregistré",
+    "secretMissing": "Aucun identifiant",
+    "edit": "Modifier"
   }
 }

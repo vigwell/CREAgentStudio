@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
-import type { BlockDef, Catalog, ClinicProfile, GraphNode, Issue, SourceSummary } from "../api/client";
-import { blockLabel, formatConditionValue, parseConditionValue, upstreamOf, type Graph } from "./graph";
+import type { BlockDef, Catalog, ClinicProfile, Connection, GraphNode, Issue, SourceSummary } from "../api/client";
+import { blockLabel, formatConditionValue, outputsOf, parseConditionValue, upstreamOf, type Graph } from "./graph";
+import { HttpEditor } from "./HttpEditor";
 import { Field } from "../ui/Field";
 
 type Props = {
@@ -10,20 +11,21 @@ type Props = {
   catalog: Catalog;
   sources: SourceSummary[];
   profiles: ClinicProfile[];
+  connections?: Connection[];
   issues: Issue[];
   readOnly: boolean;
   onChange: (patch: Partial<GraphNode>) => void;
   onDelete: () => void;
 };
 
-export function Inspector({ graph, node, defs, catalog, sources, profiles, issues, readOnly, onChange, onDelete }: Props) {
+export function Inspector({ graph, node, defs, catalog, sources, profiles, connections = [], issues, readOnly, onChange, onDelete }: Props) {
   const { t } = useTranslation();
   const def = defs.get(node.type);
   const upstream = upstreamOf(graph, node.id);
   const isAi = node.executionKind === "ai" || (def?.terminal && def.aiCapable);
   const cond = node.condition ?? null;
   const condSource = cond ? graph.nodes.find((n) => n.id === cond.nodeId) : undefined;
-  const condField = condSource ? defs.get(condSource.type)?.outputs.find((o) => o.name === cond?.field) : undefined;
+  const condField = condSource ? outputsOf(condSource, defs).find((o) => o.name === cond?.field) : undefined;
   const approvedKnowledge = def?.knowledgeKind
     ? sources.filter((s) => s.kind === def.knowledgeKind && s.latestRevision?.status === "approved")
     : [];
@@ -97,7 +99,7 @@ export function Inspector({ graph, node, defs, catalog, sources, profiles, issue
             <>
               <select className="input" aria-label={t("editor.field")} value={cond.field} onChange={(e) => onChange({ condition: { ...cond, field: e.target.value } })}>
                 <option value="">{t("editor.none")}</option>
-                {defs.get(condSource.type)?.outputs.map((o) => (
+                {outputsOf(condSource, defs).map((o) => (
                   <option key={o.name} value={o.name}>
                     {t(`fields.${o.name}`, { defaultValue: o.name })}
                   </option>
@@ -156,6 +158,8 @@ export function Inspector({ graph, node, defs, catalog, sources, profiles, issue
           </select>
         </Field>
       )}
+
+      {node.type === "http_request" && <HttpEditor http={node.http} upstream={upstream} defs={defs} connections={connections} onChange={(http) => onChange({ http })} />}
 
       {node.type === "clinic_profile" && (
         <Field label={t("editor.profile")}>
