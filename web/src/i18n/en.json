@@ -30,7 +30,8 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "runs": "Run Inspector",
-    "monitoring": "Monitoring"
+    "monitoring": "Monitoring",
+    "connections": "Connections"
   },
   "roles": {
     "admin": "Admin",
@@ -305,7 +306,15 @@
       "failed": "The scan could not be read: {{message}}",
       "hint": "PDF or image, up to 30 MB. Read by CRE's OCR; the text replaces the note."
     },
-    "contextHint": "Optional. Sent with the referral to the ACR steps."
+    "contextHint": "Optional. Sent with the referral to the ACR steps.",
+    "apiInputHint": "Sent by an API call block",
+    "apiTiming_one": "{{ms}} ms",
+    "apiTiming_other": "{{ms}} ms, {{count}} attempts",
+    "apiDetails": "Request and response",
+    "apiMasked": "Credentials are never recorded; sensitive fields are masked.",
+    "apiQuery": "Query",
+    "apiBody": "Body",
+    "apiResponse": "Response"
   },
   "theme": {
     "system": "Theme: follows the system",
@@ -339,7 +348,8 @@
     "anatomy_detection": "Anatomy detection (AI, referral)",
     "protocol_selection": "Protocol selection (AI, referral)",
     "acr_topic_detection": "ACR topic detection (AI, referral)",
-    "acr_rule_selection": "ACR rule selection (AI, referral)"
+    "acr_rule_selection": "ACR rule selection (AI, referral)",
+    "http_request": "API call"
   },
   "fields": {
     "indicationCode": "Indication code",
@@ -396,7 +406,9 @@
     "recommendedExam": "Recommended exam",
     "Rule ID": "Rule ID",
     "ACR Topic": "ACR topic",
-    "Modality": "Modality"
+    "Modality": "Modality",
+    "status": "HTTP status",
+    "ok": "Succeeded"
   },
   "values": {
     "true": "Yes",
@@ -523,7 +535,17 @@
       }
     },
     "noAnatomy": "No anatomy was determined, so no protocol is selected.",
-    "noAcrTopic": "No ACR topic was determined, so no rule is selected."
+    "noAcrTopic": "No ACR topic was determined, so no rule is selected.",
+    "api": {
+      "notFound": "Nothing found (HTTP 404).",
+      "http_error": "The clinic system answered with an error (HTTP {{status}}).",
+      "timeout": "The clinic system didn't answer in time.",
+      "network": "The clinic system couldn't be reached.",
+      "blocked": "The call was refused: only public HTTPS addresses of the connection are allowed.",
+      "too_large": "The answer is larger than 1 MB.",
+      "bad_json": "The answer isn't valid JSON.",
+      "not_configured": "The call wasn't made: the connection isn't available."
+    }
   },
   "inspector": {
     "title": "Run Inspector",
@@ -679,5 +701,91 @@
       "no_candidates": "Nothing in the table",
       "not_run": "Not run (release test)"
     }
+  },
+  "ports": {
+    "success": "success",
+    "no_result": "no result",
+    "failed": "failed",
+    "yes": "yes",
+    "no": "no"
+  },
+  "http": {
+    "connection": "Connection",
+    "noConnections": "No connections yet; an admin adds them under Connections.",
+    "manageConnections": "Open Connections",
+    "method": "Method",
+    "path": "Path",
+    "query": "Query parameters",
+    "body": "JSON body",
+    "fieldName": "Field name",
+    "remove": "Remove",
+    "source": "Value from",
+    "sourceInput": "Run input",
+    "sourceNode": "Earlier block",
+    "sourceValue": "Fixed value",
+    "inputName": "Input name (shown in Test runs)",
+    "fixedValue": "Value",
+    "sensitive": "Sensitive (masked in logs)",
+    "addField": "Add field",
+    "response": "Response fields",
+    "responseHint": "Each becomes a typed output that later blocks and decisions can use. Path examples: slots, data.firstSlot.id, slots[].time.",
+    "outputName": "Output name",
+    "jsonPath": "JSON path",
+    "type": "Type",
+    "types": {
+      "string": "Text",
+      "number": "Number",
+      "boolean": "Yes/no",
+      "date": "Date",
+      "list": "List",
+      "record": "Record"
+    },
+    "addOutput": "Add output",
+    "noResult": "\"No result\" exit",
+    "noResultHint": "Taken on HTTP 404, 204, or when the chosen output is missing or empty.",
+    "noResultOnly404": "Only on HTTP 404 or 204",
+    "noResultWhen": "When {{name}} is empty"
+  },
+  "connections": {
+    "title": "Connections",
+    "intro": "Clinic systems that API call blocks can reach. Credentials are stored encrypted and never shown again.",
+    "addDemo": "Add demo clinic API",
+    "new": "New connection",
+    "adminsOnly": "Only admins can add or change connections.",
+    "name": "Name",
+    "baseUrl": "Base address",
+    "baseUrlHint": "HTTPS only; the block adds its path after this address.",
+    "authType": "Authentication",
+    "auth": {
+      "none": "None",
+      "api_key": "API key",
+      "bearer": "Bearer token",
+      "basic": "Basic (user and password)"
+    },
+    "authName": "Header or parameter name",
+    "authIn": "Sent in",
+    "inHeader": "Header",
+    "inQuery": "Query",
+    "username": "User name",
+    "secret": "Credential",
+    "secretKeep": "Stored. Leave empty to keep it; type a new one to replace it.",
+    "secretHint": "Stored encrypted; it can't be viewed again.",
+    "timeout": "Timeout (seconds)",
+    "retries": "Retries",
+    "statusLabel": "Status",
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "headers": "Fixed headers",
+    "headersHint": "Sent with every call. Not for credentials: use Authentication.",
+    "headerName": "Header",
+    "headerValue": "Value",
+    "addHeader": "Add header",
+    "save": "Save connection",
+    "empty": "No connections yet.",
+    "secretStored": "Credential stored",
+    "secretMissing": "No credential",
+    "edit": "Edit"
   }
 }

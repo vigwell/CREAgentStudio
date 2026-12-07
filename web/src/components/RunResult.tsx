@@ -244,7 +244,7 @@ export function RunResult({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`font-medium ${n.state === "skipped" || n.state === "not_reached" ? "text-ink-subtle" : "text-ink"}`}>{n.label}</span>
                   <StatusPill tone={STEP_TONE[n.state] ?? "neutral"}>{t(`runs.step.${n.state}`)}</StatusPill>
-                  {n.port && n.port !== "unknown" && <span className="text-sm text-ink-muted">{t("runs.tookBranch", { branch: t(`values.${n.port}`) })}</span>}
+                  {n.port && n.port !== "unknown" && <span className="text-sm text-ink-muted">{t("runs.tookBranch", { branch: t(`ports.${n.port}`, { defaultValue: t(`values.${n.port}`) }) })}</span>}
                 </div>
                 {n.evaluated && (
                   <p className="mt-0.5 text-sm text-ink-muted">
@@ -256,7 +256,40 @@ export function RunResult({
                     }).replace(/\s+([:,.])/g, "$1")}
                   </p>
                 )}
+                {n.api && (
+                  <p className="mt-0.5 text-sm text-ink-muted" dir="ltr">
+                    <span className="font-mono">
+                      {n.api.method} {n.api.path}
+                    </span>
+                    {" · "}
+                    {n.api.connection}
+                    {n.api.status !== null && ` · ${n.api.status}`}
+                    {n.api.attempts > 0 && ` · ${t("runs.apiTiming", { ms: n.api.ms, count: n.api.attempts })}`}
+                  </p>
+                )}
                 {stepNote(t, n) && <p className="mt-0.5 text-sm text-ink-muted">{stepNote(t, n)}</p>}
+                {n.api && (n.api.attempts > 0 || n.api.response !== undefined) && (
+                  <details className="mt-1 text-sm">
+                    <summary className="cursor-pointer text-ink-muted">{t("runs.apiDetails")}</summary>
+                    <div className="mt-1 space-y-2 rounded-control bg-surface-sunken px-3 py-2">
+                      <p className="hint">{t("runs.apiMasked")}</p>
+                      {[
+                        [t("runs.apiQuery"), n.api.query],
+                        [t("runs.apiBody"), n.api.body],
+                        [t("runs.apiResponse"), n.api.response],
+                      ]
+                        .filter(([, v]) => v !== undefined && v !== null && !(typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0))
+                        .map(([label, v]) => (
+                          <div key={String(label)}>
+                            <div className="label">{String(label)}</div>
+                            <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all font-mono text-caption text-ink" dir="ltr">
+                              {JSON.stringify(v, null, 2)}
+                            </pre>
+                          </div>
+                        ))}
+                    </div>
+                  </details>
+                )}
                 {n.ai?.answer && (
                   <details className="mt-1 text-sm">
                     <summary className="cursor-pointer text-ink-muted">{t("runs.aiAnswer")}</summary>

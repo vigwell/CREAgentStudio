@@ -74,6 +74,12 @@ export function stepNote(t: TFunction, n: NodeTrace): string | null {
     };
     return t(`notes.ai.${kind}.${n.ai.status}`, { fields, ...scope, defaultValue: t(`notes.ai.${n.ai.status}`, { defaultValue: n.ai.status }) });
   }
+  if (n.api) {
+    const a = n.api;
+    if (a.result === "ok" && a.status !== null && a.status >= 200 && a.status < 300) return null;
+    if (a.status === 404 && !a.error) return t("notes.api.notFound");
+    return t(`notes.api.${a.result}`, { status: a.status ?? "", defaultValue: a.error ?? n.note ?? a.result });
+  }
   if (!n.note) return null;
   if (/^AI synthesis/i.test(n.note)) return t("notes.aiSynthesis");
   if (/^AI extraction/i.test(n.note)) return t("notes.aiExtraction");

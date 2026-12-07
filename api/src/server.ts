@@ -6,6 +6,7 @@ import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
 import { createAiClient } from "./runtime/aiClient.js";
 import { createCreReferralClient } from "./runtime/creReferral.js";
+import { parseSecretKey } from "./connections/secrets.js";
 
 const config = loadConfig();
 // The built server (api/dist/server.js) also hosts <repo>/web/dist. In
@@ -24,6 +25,7 @@ const app = buildApp({
   logLevel: config.LOG_LEVEL,
   webDir,
   creReferral: createCreReferralClient({ baseUrl: config.CRE_API_BASE_URL }),
+  connectionSecretKey: parseSecretKey(config.CONNECTION_SECRET_KEY),
   aiPrice:
     config.AI_PRICE_INPUT_PER_MTOK != null && config.AI_PRICE_OUTPUT_PER_MTOK != null
       ? { inputPerMTok: config.AI_PRICE_INPUT_PER_MTOK, outputPerMTok: config.AI_PRICE_OUTPUT_PER_MTOK }
@@ -33,6 +35,7 @@ const app = buildApp({
     : null,
 });
 app.log.info({ ai: config.AI_API_KEY ? config.AI_DEPLOYMENT : "not configured" }, "AI steps");
+app.log.info({ connections: config.CONNECTION_SECRET_KEY ? "credentials can be stored" : "CONNECTION_SECRET_KEY not set" }, "clinic connections");
 app.log.info({ web: webDir }, "web app (served when its index.html exists; API under /api)");
 
 const close = async () => {

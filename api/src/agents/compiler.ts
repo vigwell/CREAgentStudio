@@ -13,7 +13,8 @@
  * preview. The preview is documentation, not the runtime.
  */
 import { createHash } from "node:crypto";
-import { BLOCK_BY_TYPE, OPERATORS, type AgentKind, type BlockDef, type OutputField } from "./blocks.js";
+import { BLOCK_BY_TYPE, OPERATORS, nodeOutputs, type AgentKind, type BlockDef, type OutputField } from "./blocks.js";
+import { httpConfigProblems, type HttpConfig } from "./http.js";
 import { PLATFORM_POLICY_REVISION, deniedOutputs, effectiveRules, OUTPUT_CATEGORIES, type AgentProhibitions } from "./policy.js";
 
 export interface PromptRef {
@@ -35,6 +36,8 @@ export interface GraphNode {
   knowledgeRevisionId?: string | null;
   clinicProfileId?: string | null;
   outputCategories?: string[];
+  /** API call blocks: request and response mapping (credentials are in the connection). */
+  http?: HttpConfig | null;
   /** Presentation only: never part of the manifest or its hash. */
   position?: { x: number; y: number };
 }
@@ -62,6 +65,8 @@ export interface CompileContext {
   knowledge: Map<string, { status: string; kind: string }>;
   /** Clinic & exam profiles: id → status. */
   clinicProfiles: Map<string, { status: string }>;
+  /** Clinic connections for API call blocks: id → status. */
+  connections?: Map<string, { status: string }>;
   maxAiCalls?: number;
   /** The AI deployment this server uses; frozen into versions with AI steps. */
   aiModel?: { provider: string; deployment: string } | null;
@@ -185,7 +190,8 @@ export function validate(graph: AgentGraph, ctx: CompileContext): Issue[] {
       ancestors.set(id, set);
     }
   }
-  const fieldOf = (nodeId: string, field: string): OutputField | undefined => defs.get(nodeId)?.outputs.find((f) => f.name === field);
+  const fieldOf = (nodeId: string, field: string): OutputField | undefined =>
+    defs.has(nodeId) ? nodeOutputs(nodes.get(nodeId)!).find((f) => f.name === field) : undefined;
 
   let aiCalls = 0;
   for (const n of graph.nodes) {
@@ -220,6 +226,19 @@ export function validate(graph: AgentGraph, ctx: CompileContext): Issue[] {
       else if (!k) add("knowledge_missing", `${n.label}: the knowledge revision does not exist`, { nodeId: n.id });
       else if (k.kind !== def.knowledgeKind) add("knowledge_kind", `${n.label}: needs a ${def.knowledgeKind.replace("_", " ")}, not a ${k.kind.replace("_", " ")}`, { nodeId: n.id });
       else if (k.status !== "approved") add("knowledge_not_approved", `${n.label}: the knowledge revision is ${k.status}; only approved revisions can be used`, { nodeId: n.id });
+    }
+
+    if (n.type === "http_request") {
+      for (const problem of httpConfigProblems(n.http)) add("http_config", `${n.label}: ${problem}`, { nodeId: n.id });
+      const connId = n.http?.connectionId;
+      const conn = connId ? ctx.connections?.get(connId.toLowerCase()) : undefined;
+      if (connId && !conn) add("connection_missing", `${n.label}: the connection does not exist`, { nodeId: n.id });
+      else if (conn && conn.status !== "active") add("connection_inactive", `${n.label}: the connection is ${conn.status}`, { nodeId: n.id });
+      for (const p of [...(n.http?.query ?? []), ...(n.http?.body ?? [])]) {
+        if (p.source !== "node" || !p.nodeId || !p.field) continue;
+        if (!nodes.has(p.nodeId) || (acyclic && !up.has(p.nodeId))) add("http_source", `${n.label}: "${p.name}" must come from a block before it`, { nodeId: n.id });
+        else if (!fieldOf(p.nodeId, p.field)) add("http_source_field", `${n.label}: "${p.field}" is not an output of ${nodes.get(p.nodeId)!.label}`, { nodeId: n.id });
+      }
     }
 
     if (n.type === "clinic_profile") {
@@ -368,6 +387,7 @@ export function compile(graph: AgentGraph, ctx: CompileContext): CompileResult {
       outputCategories: [...(n.outputCategories ?? [])].sort(),
       // Only blocks with per-value built-in prompts carry them, so other versions keep their hash.
       ...builtinPrompts(n),
+      ...(n.type === "http_request" ? { http: frozenHttp(n.http!) } : {}),
     }));
   const edges = [...graph.edges].sort((a, b) => a.id.localeCompare(b.id)).map((e) => ({ id: e.id, from: e.from, port: e.port, to: e.to }));
   const manifest = {
@@ -381,6 +401,10 @@ export function compile(graph: AgentGraph, ctx: CompileContext): CompileResult {
     edges,
     sourceBindings: [...new Set(nodes.flatMap((n) => (n.knowledgeRevisionId ? [n.knowledgeRevisionId] : [])))].sort(),
     clinicProfiles: [...new Set(nodes.flatMap((n) => (n.clinicProfileId ? [n.clinicProfileId] : [])))].sort(),
+    // Only versions with API calls carry connections, so other versions keep their hash.
+    ...(graph.nodes.some((n) => n.type === "http_request")
+      ? { connections: [...new Set(graph.nodes.flatMap((n) => (n.type === "http_request" && n.http?.connectionId ? [n.http.connectionId] : [])))].sort() }
+      : {}),
     effectivePolicy: {
       platformRevision: PLATFORM_POLICY_REVISION,
       rules: rules.map((r) => ({ id: r.id, origin: r.origin, binding: r.binding })),
@@ -400,6 +424,25 @@ function frozenPrompt(n: GraphNode): PromptRef | null {
   const fallback = BLOCK_BY_TYPE.get(n.type)?.defaultPrompt;
   if (fallback && !hasPrompt(n.prompt)) return { promptId: null, revisionId: null, draftText: fallback };
   return n.prompt ? { promptId: n.prompt.promptId ?? null, revisionId: n.prompt.revisionId ?? null, draftText: n.prompt.draftText?.trim() || null } : null;
+}
+
+/** The API call as frozen: only the fields the engine uses, in a fixed shape. */
+function frozenHttp(h: HttpConfig): HttpConfig {
+  const param = (p: HttpConfig["query"][number]) => ({
+    name: p.name,
+    source: p.source,
+    ...(p.source === "node" ? { nodeId: p.nodeId, field: p.field } : p.source === "input" ? { field: p.field } : { value: String(p.value ?? "") }),
+    sensitive: !!p.sensitive,
+  });
+  return {
+    connectionId: h.connectionId,
+    method: h.method,
+    path: h.path,
+    query: h.query.map(param),
+    body: h.method === "POST" ? h.body.map(param) : [],
+    response: h.response.map((r) => ({ name: r.name, path: r.path, type: r.type, sensitive: !!r.sensitive })),
+    noResultWhenEmpty: h.noResultWhenEmpty || null,
+  };
 }
 
 /** Built-in prompts frozen with the version when the author left the prompt empty (ACR rule selection: per modality). */

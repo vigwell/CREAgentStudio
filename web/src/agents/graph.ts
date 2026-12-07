@@ -1,5 +1,5 @@
 /** Pure helpers for the agent editor: catalog lookups, graph edits and issue grouping. */
-import type { AgentKind, BlockDef, Catalog, GraphEdge, GraphNode, Issue } from "../api/client";
+import type { AgentKind, BlockDef, BlockOutput, Catalog, GraphEdge, GraphNode, HttpConfig, Issue } from "../api/client";
 
 export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
 
@@ -32,6 +32,7 @@ export function addBlock(graph: Graph, def: BlockDef): { graph: Graph; id: strin
     ...(def.aiCapable ? { executionKind: def.aiRequired ? ("ai" as const) : ("deterministic" as const) } : {}),
     // Blocks with a built-in prompt start with it, so the author sees and can adjust it.
     ...(def.defaultPrompt ? { prompt: { promptId: null, revisionId: null, draftText: def.defaultPrompt } } : {}),
+    ...(def.type === "http_request" ? { http: emptyHttp() } : {}),
   };
   return { graph: { ...graph, nodes: [...graph.nodes, node] }, id };
 }
@@ -99,4 +100,18 @@ export function formatConditionValue(value: unknown): string {
 export function blockLabel(t: (key: string, opts?: Record<string, unknown>) => string, def: { type: string; label: string } | undefined, type?: string): string {
   if (!def) return type ?? "";
   return t(`blocks.${def.type}`, { defaultValue: def.label });
+}
+
+/** A new API call block's configuration (GET, no fields yet). */
+export function emptyHttp(): HttpConfig {
+  return { connectionId: null, method: "GET", path: "/", query: [], body: [], response: [], noResultWhenEmpty: null };
+}
+
+/** A block's outputs: the type's contract, or (API call) status, ok and its mapped response. */
+export function outputsOf(node: GraphNode | undefined, defs: Map<string, BlockDef>): BlockOutput[] {
+  if (!node) return [];
+  if (node.type === "http_request") {
+    return [{ name: "status", type: "number" }, { name: "ok", type: "boolean" }, ...(node.http?.response ?? []).filter((r) => r.name).map((r) => ({ name: r.name, type: r.type }))];
+  }
+  return defs.get(node.type)?.outputs ?? [];
 }

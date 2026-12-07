@@ -19,6 +19,9 @@ import { canonicalJson } from "../agents/compiler.js";
 import { snapshotHash, type Fact, type InputSnapshot, type KnowledgeBinding, type Manifest, type RunResult } from "./engine.js";
 import type { AiClient } from "./aiClient.js";
 import { NOTE_FIELD, NOTE_MAX_CHARS, runAgent } from "./aiSteps.js";
+import { connectionsForRun } from "../connections/service.js";
+import { httpInputNames, type HttpConfig } from "../agents/http.js";
+import type { CallDeps } from "./httpCall.js";
 
 const lower = (x: unknown) => (x ? String(x).toLowerCase() : null);
 const REVIEW_ACTIONS = new Set(["acknowledge", "dismiss", "defer"]);
@@ -52,9 +55,11 @@ export interface RunRequest {
 }
 
 /** Manual values become attributed facts; anything not entered is "missing", never false. */
-export function factsFromManual(values: Record<string, unknown>, userId: string, at: string): Record<string, Fact> {
+export function factsFromManual(values: Record<string, unknown>, userId: string, at: string, extraText: string[] = []): Record<string, Fact> {
   const facts: Record<string, Fact> = {};
-  for (const [field, type] of Object.entries(MANUAL_FIELDS)) {
+  // API call blocks may ask for their own run inputs (e.g. patientId, department, date): text.
+  const fields: Record<string, "code" | "boolean" | "number" | "text"> = { ...Object.fromEntries(extraText.map((f) => [f, "text" as const])), ...MANUAL_FIELDS };
+  for (const [field, type] of Object.entries(fields)) {
     const raw = values[field];
     if (raw === undefined || raw === null || raw === "") {
       facts[field] = { status: "missing" };
@@ -76,7 +81,7 @@ export function factsFromManual(values: Record<string, unknown>, userId: string,
     }
     facts[field] = { value: type === "code" || type === "text" ? String(value).trim() : value, status: "present", sourceRef: "manual", observedAt: at, attribution: { kind: "manual", userId } };
   }
-  for (const k of Object.keys(values)) if (!(k in MANUAL_FIELDS)) throw new AppError(422, "bad_input", `${k} is not an approved input field`);
+  for (const k of Object.keys(values)) if (!(k in fields)) throw new AppError(422, "bad_input", `${k} is not an approved input field`);
   return facts;
 }
 
@@ -125,6 +130,8 @@ export class RunService {
   constructor(
     private readonly db: Db,
     private readonly ai: AiClient | null = null,
+    /** Clinic connections for API call blocks: credential key and (tests) the network. */
+    private readonly http: { secretKey: Buffer | null; deps?: CallDeps } = { secretKey: null },
   ) {}
 
   /**
@@ -179,29 +186,36 @@ export class RunService {
 
       // Knowledge exactly as bound by the candidate, with its status now.
       const knowledge = await loadKnowledge(tx, manifest.sourceBindings ?? []);
-      return { cand: { id: String(cand.id), manifestHash: String(cand.manifest_hash) }, manifest, knowledge, purpose } as const;
+      // Connections of the API call blocks, with their status now.
+      const connections = await connectionsForRun(tx, this.http.secretKey, (manifest as { connections?: string[] }).connections ?? []);
+      return { cand: { id: String(cand.id), manifestHash: String(cand.manifest_hash) }, manifest, knowledge, connections, purpose } as const;
     });
     if ("replayed" in prep) return prep.replayed!;
-    const { cand, manifest, knowledge, purpose } = prep;
+    const { cand, manifest, knowledge, connections, purpose } = prep;
+    const apiInputs = manifest.nodes.flatMap((n) => httpInputNames((n as { http?: HttpConfig }).http));
 
     const now = new Date().toISOString();
     const snapshot: InputSnapshot = {
       caseRef,
       requestedAt: now,
       deviceId: body.deviceId ?? null,
-      facts: factsFromManual(body.inputs?.manualValues ?? {}, user.id, now),
+      facts: factsFromManual(body.inputs?.manualValues ?? {}, user.id, now, apiInputs),
     };
     const snapHash = snapshotHash(snapshot);
 
     let result: RunResult;
     const started = Date.now();
     try {
-      result = await runAgent(manifest, snapshot, knowledge, this.ai);
+      result = await runAgent(manifest, snapshot, knowledge, this.ai, {
+        http: { connections, idempotencyKey: `${user.id}|${idempotencyKey}`, deps: this.http.deps },
+      });
     } catch {
       // An engine fault fails the run; it never produces a partial clinical result.
       result = { state: "failed", outcome: "unavailable", findings: [], blockedFindings: [], missingInputs: [], trace: [], summary: null };
     }
     result.durationMs = Date.now() - started;
+    // Only for the engine's own loop; never stored (it holds request values).
+    delete result.pendingHttp;
 
     try {
       return await withTenant(this.db, user.tenantId, async (tx) => {
@@ -255,6 +269,8 @@ export class RunService {
             state: result.state,
             outcome: result.outcome,
             ...(result.aiCalls ? { ai: result.aiCalls.map((c) => ({ purpose: c.purpose, status: c.status, model: c.model })) } : {}),
+            // API calls: where and how they went, never request or response content.
+            ...(result.apiCalls ? { api: result.apiCalls.map((c) => ({ connection: c.connection, method: c.method, path: c.path, status: c.status, result: c.result, ms: c.ms })) } : {}),
           },
         });
         return { runId, replayed: false };

@@ -30,7 +30,8 @@
     "collapse": "כיווץ סרגל הצד",
     "expand": "הרחבת סרגל הצד",
     "runs": "בודק הרצות",
-    "monitoring": "ניטור"
+    "monitoring": "ניטור",
+    "connections": "חיבורים"
   },
   "roles": {
     "admin": "מנהל",
@@ -308,7 +309,15 @@
       "failed": "לא ניתן היה לקרוא את הסריקה: {{message}}",
       "hint": "PDF או תמונה, עד 30MB. נקרא באמצעות ה-OCR של CRE; הטקסט מחליף את ההערה."
     },
-    "contextHint": "לא חובה. נשלח יחד עם ההפניה לשלבי ה-ACR."
+    "contextHint": "לא חובה. נשלח יחד עם ההפניה לשלבי ה-ACR.",
+    "apiInputHint": "נשלח על ידי בלוק קריאת API",
+    "apiTiming_one": "{{ms}} מ״ש",
+    "apiTiming_other": "{{ms}} מ״ש, {{count}} ניסיונות",
+    "apiDetails": "בקשה ותשובה",
+    "apiMasked": "פרטי גישה לעולם אינם נשמרים; שדות רגישים מוסתרים.",
+    "apiQuery": "שאילתה",
+    "apiBody": "גוף",
+    "apiResponse": "תשובה"
   },
   "theme": {
     "system": "ערכת נושא: לפי המערכת",
@@ -342,7 +351,8 @@
     "anatomy_detection": "זיהוי אנטומיה (AI, הפניה)",
     "protocol_selection": "בחירת פרוטוקול (AI, הפניה)",
     "acr_topic_detection": "זיהוי נושא ACR (AI, הפניה)",
-    "acr_rule_selection": "בחירת כללי ACR (AI, הפניה)"
+    "acr_rule_selection": "בחירת כללי ACR (AI, הפניה)",
+    "http_request": "קריאת API"
   },
   "fields": {
     "indicationCode": "קוד התוויה",
@@ -399,7 +409,9 @@
     "recommendedExam": "בדיקה מומלצת",
     "Rule ID": "מזהה כלל",
     "ACR Topic": "נושא ACR",
-    "Modality": "מודליות"
+    "Modality": "מודליות",
+    "status": "סטטוס HTTP",
+    "ok": "הצליח"
   },
   "values": {
     "true": "כן",
@@ -525,7 +537,17 @@
       }
     },
     "noAnatomy": "לא זוהתה אנטומיה, ולכן לא נבחר פרוטוקול.",
-    "noAcrTopic": "לא נקבע נושא ACR, ולכן לא נבחר כלל."
+    "noAcrTopic": "לא נקבע נושא ACR, ולכן לא נבחר כלל.",
+    "api": {
+      "notFound": "לא נמצא דבר (HTTP 404).",
+      "http_error": "מערכת המרפאה החזירה שגיאה (HTTP {{status}}).",
+      "timeout": "מערכת המרפאה לא ענתה בזמן.",
+      "network": "לא ניתן להגיע למערכת המרפאה.",
+      "blocked": "הקריאה נדחתה: מותרות רק כתובות HTTPS ציבוריות של החיבור.",
+      "too_large": "התשובה גדולה מ־1MB.",
+      "bad_json": "התשובה אינה JSON תקין.",
+      "not_configured": "הקריאה לא בוצעה: החיבור אינו זמין."
+    }
   },
   "inspector": {
     "title": "בודק הרצות",
@@ -684,5 +706,91 @@
     "lastDays_two": "היומיים האחרונים",
     "findingsCount_two": "{{n}} ממצאים",
     "policyBlocks_two": "חסימות מדיניות ({{count}})"
+  },
+  "ports": {
+    "success": "הצלחה",
+    "no_result": "אין תוצאה",
+    "failed": "נכשל",
+    "yes": "כן",
+    "no": "לא"
+  },
+  "http": {
+    "connection": "חיבור",
+    "noConnections": "אין עדיין חיבורים; מנהל מוסיף אותם במסך החיבורים.",
+    "manageConnections": "פתיחת החיבורים",
+    "method": "שיטה",
+    "path": "נתיב",
+    "query": "פרמטרי שאילתה",
+    "body": "גוף JSON",
+    "fieldName": "שם השדה",
+    "remove": "הסרה",
+    "source": "ערך מ־",
+    "sourceInput": "קלט הריצה",
+    "sourceNode": "בלוק קודם",
+    "sourceValue": "ערך קבוע",
+    "inputName": "שם הקלט (מוצג בהרצות בדיקה)",
+    "fixedValue": "ערך",
+    "sensitive": "רגיש (מוסתר ביומנים)",
+    "addField": "הוספת שדה",
+    "response": "שדות התשובה",
+    "responseHint": "כל שדה הופך לפלט מוקלד שבלוקים והחלטות בהמשך יכולים להשתמש בו. דוגמאות לנתיב: slots, data.firstSlot.id, slots[].time.",
+    "outputName": "שם הפלט",
+    "jsonPath": "נתיב JSON",
+    "type": "סוג",
+    "types": {
+      "string": "טקסט",
+      "number": "מספר",
+      "boolean": "כן/לא",
+      "date": "תאריך",
+      "list": "רשימה",
+      "record": "רשומה"
+    },
+    "addOutput": "הוספת פלט",
+    "noResult": "יציאת \"אין תוצאה\"",
+    "noResultHint": "נבחרת ב־HTTP 404 או 204, או כשהפלט שנבחר חסר או ריק.",
+    "noResultOnly404": "רק ב־HTTP 404 או 204",
+    "noResultWhen": "כש־{{name}} ריק"
+  },
+  "connections": {
+    "title": "חיבורים",
+    "intro": "מערכות המרפאה שבלוקי קריאת API יכולים לפנות אליהן. פרטי הגישה נשמרים מוצפנים ואינם מוצגים שוב.",
+    "addDemo": "הוספת API מרפאה לדוגמה",
+    "new": "חיבור חדש",
+    "adminsOnly": "רק מנהלים יכולים להוסיף או לשנות חיבורים.",
+    "name": "שם",
+    "baseUrl": "כתובת בסיס",
+    "baseUrlHint": "HTTPS בלבד; הבלוק מוסיף את הנתיב שלו אחרי הכתובת.",
+    "authType": "אימות",
+    "auth": {
+      "none": "ללא",
+      "api_key": "מפתח API",
+      "bearer": "Bearer token",
+      "basic": "Basic (משתמש וסיסמה)"
+    },
+    "authName": "שם הכותרת או הפרמטר",
+    "authIn": "נשלח ב־",
+    "inHeader": "כותרת",
+    "inQuery": "שאילתה",
+    "username": "שם משתמש",
+    "secret": "פרטי גישה",
+    "secretKeep": "נשמר. השאירו ריק כדי לשמור; הקלידו חדש כדי להחליף.",
+    "secretHint": "נשמר מוצפן; לא ניתן לצפות בו שוב.",
+    "timeout": "זמן קצוב (שניות)",
+    "retries": "ניסיונות חוזרים",
+    "statusLabel": "סטטוס",
+    "status": {
+      "active": "פעיל",
+      "disabled": "מושבת"
+    },
+    "headers": "כותרות קבועות",
+    "headersHint": "נשלחות בכל קריאה. לא לפרטי גישה: השתמשו באימות.",
+    "headerName": "כותרת",
+    "headerValue": "ערך",
+    "addHeader": "הוספת כותרת",
+    "save": "שמירת החיבור",
+    "empty": "אין עדיין חיבורים.",
+    "secretStored": "פרטי גישה שמורים",
+    "secretMissing": "אין פרטי גישה",
+    "edit": "עריכה"
   }
 }

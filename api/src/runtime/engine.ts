@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { canonicalJson } from "../agents/compiler.js";
 import type { AnatomyOutcome, SelectionOutcome } from "./protocolAi.js";
 import type { RulesOutcome, TopicOutcome } from "./acrAi.js";
+import { asType, isEmptyValue, maskValue, readPath, type HttpConfig } from "../agents/http.js";
 
 // ------------------------------------------------------------ inputs
 
@@ -65,6 +66,8 @@ export interface ManifestNode {
   condition: { nodeId: string; field: string; operator: string; value?: unknown } | null;
   knowledgeRevisionId: string | null;
   outputCategories: string[];
+  /** API call blocks (frozen request and response mapping). */
+  http?: HttpConfig;
 }
 
 export interface Manifest {
@@ -138,7 +141,46 @@ export interface NodeTrace {
     topic?: string;
     modality?: string;
   };
+  /** API call blocks: the call as made (masked). */
+  api?: HttpCallRecord;
 }
+
+/** An API call the engine needs before it can continue (built from earlier outputs). */
+export interface HttpRequestSpec {
+  nodeId: string;
+  connectionId: string;
+  method: "GET" | "POST";
+  path: string;
+  query: Record<string, string>;
+  body: Record<string, unknown> | null;
+}
+
+/** What a call did, as kept in the run: no credentials; sensitive fields masked. */
+export interface HttpCallRecord {
+  nodeId: string;
+  connection: string;
+  method: string;
+  path: string;
+  query: Record<string, unknown>;
+  body: unknown;
+  status: number | null;
+  ms: number;
+  attempts: number;
+  /** ok | http_error | timeout | network | blocked | too_large | bad_json | not_configured */
+  result: string;
+  error?: string;
+  response?: unknown;
+}
+
+/** The answer of one API call (made by the run service, see httpCall.ts). */
+export interface HttpCallResult {
+  status: number | null;
+  json: unknown;
+  error?: string;
+  record: HttpCallRecord;
+}
+
+export type HttpResults = Map<string, HttpCallResult>;
 
 export interface RunResult {
   state: RunState;
@@ -150,6 +192,10 @@ export interface RunResult {
   summary: { text: string; ai: "not_configured" | "not_used" | "used" | "unavailable" | "rejected" | "model_changed"; model?: string | null } | null;
   /** Active execution time of the run, AI calls included (set by the run service). */
   durationMs?: number;
+  /** One record per API call (masked). */
+  apiCalls?: HttpCallRecord[];
+  /** Set when the engine stopped at an API call it doesn't have yet (the run service makes it and runs again). */
+  pendingHttp?: HttpRequestSpec;
   /** One record per AI step (status, model, timing, tokens); no clinical text. */
   aiCalls?: { nodeId: string; purpose: string; status: string; model: string | null; ms: number | null; inputTokens: number | null; outputTokens: number | null; reason?: string }[];
 }
@@ -309,6 +355,7 @@ export function execute(
   snapshot: InputSnapshot,
   knowledge: Map<string, KnowledgeBinding>,
   protocolAi: ProtocolAiResults = new Map(),
+  http: HttpResults = new Map(),
 ): RunResult {
   const byId = new Map(manifest.nodes.map((n) => [n.id, n]));
   const outputs = new Map<string, Record<string, Value>>();
@@ -319,6 +366,8 @@ export function execute(
   let halted: { state: RunState; outcome: Outcome } | null = null;
   let needsReview = false;
   let summary: RunResult["summary"] = null;
+  let pendingHttp: HttpRequestSpec | undefined;
+  let api: HttpCallRecord | undefined;
 
   const denied = new Map<string, string[]>();
   for (const r of manifest.effectivePolicy.rules) {
@@ -346,6 +395,7 @@ export function execute(
     let port: string | undefined;
     let note: string | undefined;
     let evaluated: NodeTrace["evaluated"];
+    api = undefined;
 
     switch (node.type) {
       case "start":
@@ -698,6 +748,85 @@ export function execute(
         break;
       }
 
+      case "http_request": {
+        const cfg = node.http;
+        if (!cfg || !cfg.connectionId) {
+          state = "failed";
+          note = "The API call is not configured";
+          halted = { state: "failed", outcome: "unavailable" };
+          break;
+        }
+        const done = http.get(id);
+        if (!done) {
+          // Build the request from the run inputs and earlier outputs.
+          const need: string[] = [];
+          const resolve = (list: HttpConfig["query"]) => {
+            const out: Record<string, unknown> = {};
+            for (const p of list) {
+              let v: Value = UNKNOWN;
+              if (p.source === "value") v = p.value ?? "";
+              else if (p.source === "input" && p.field) v = factValue(snapshot.facts[p.field]);
+              else if (p.source === "node" && p.nodeId && p.field) {
+                const src = outputs.get(p.nodeId);
+                v = src && p.field in src ? src[p.field] : UNKNOWN;
+              }
+              if (v === UNKNOWN) need.push(p.source === "input" ? p.field! : `${p.nodeId}.${p.field}`);
+              else out[p.name] = v;
+            }
+            return out;
+          };
+          const query = resolve(cfg.query);
+          const body = cfg.method === "POST" ? resolve(cfg.body) : null;
+          if (need.length) {
+            state = "awaiting_input";
+            need.forEach((f) => missing.add(f));
+            halted = { state: "awaiting_input", outcome: "needs_input" };
+            findings.push({
+              code: "MISSING_INPUT",
+              category: "missing_data_notice",
+              severity: "review",
+              title: `${node.label}: required inputs are missing`,
+              detail: null,
+              nodeId: id,
+              observedInputs: [],
+              evidence: [],
+              missingInputs: need,
+              allowedActions: ACTIONS,
+            });
+            break;
+          }
+          pendingHttp = {
+            nodeId: id,
+            connectionId: cfg.connectionId,
+            method: cfg.method,
+            path: cfg.path,
+            query: Object.fromEntries(Object.entries(query).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])),
+            body,
+          };
+          state = "failed";
+          note = "The API call was not made";
+          halted = { state: "failed", outcome: "unavailable" };
+          break;
+        }
+        api = done.record;
+        out.status = done.status ?? UNKNOWN;
+        out.ok = done.status !== null && done.status >= 200 && done.status < 300 && !done.error;
+        if (!out.ok) {
+          port = done.status === 404 && !done.error ? "no_result" : "failed";
+          note = done.error ?? `HTTP ${done.status}`;
+          for (const r of cfg.response) out[r.name] = UNKNOWN;
+        } else {
+          for (const r of cfg.response) {
+            const v = done.json === undefined ? undefined : asType(readPath(done.json, r.path), r.type);
+            out[r.name] = v === undefined ? UNKNOWN : v;
+          }
+          const key = cfg.noResultWhenEmpty;
+          const empty = done.status === 204 || (key ? isEmptyValue(out[key] === UNKNOWN ? undefined : out[key]) : false);
+          port = empty ? "no_result" : "success";
+        }
+        break;
+      }
+
       case "instruction":
         findings.push({
           code: "INSTRUCTION",
@@ -740,7 +869,13 @@ export function execute(
       ...(port ? { port } : {}),
       ...(note ? { note } : {}),
       ...(evaluated ? { evaluated } : {}),
-      outputs: Object.fromEntries(Object.entries(out).filter(([, v]) => v !== UNKNOWN)),
+      ...(api ? { api } : {}),
+      outputs: Object.fromEntries(
+        Object.entries(out)
+          .filter(([, v]) => v !== UNKNOWN)
+          // Sensitive API outputs are kept for later blocks but masked in the stored trace.
+          .map(([k, v]) => [k, node.http?.response.some((r) => r.sensitive && r.name === k) ? maskValue(v) : v]),
+      ),
       unknown: Object.entries(out)
         .filter(([, v]) => v === UNKNOWN)
         .map(([k]) => k),
@@ -748,7 +883,8 @@ export function execute(
 
     if (state === "completed") {
       for (const e of manifest.edges.filter((x) => x.from === id)) {
-        if (node.type === "decision" ? e.port === port : true) activeEdges.add(e.id);
+        // Decisions and API calls continue on one exit; other blocks on all.
+        if (port ? e.port === port : true) activeEdges.add(e.id);
       }
     }
   }
@@ -761,7 +897,9 @@ export function execute(
     return !rules;
   });
 
-  if (halted) return { ...halted, findings: kept, blockedFindings, missingInputs: [...missing], trace, summary };
+  const apiCalls = trace.flatMap((t) => (t.api ? [t.api] : []));
+  const extra = { ...(apiCalls.length ? { apiCalls } : {}), ...(pendingHttp ? { pendingHttp } : {}) };
+  if (halted) return { ...halted, findings: kept, blockedFindings, missingInputs: [...missing], trace, summary, ...extra };
   const outcome: Outcome = needsReview ? "needs_review" : kept.some((f) => f.category !== "missing_data_notice") ? "findings" : "not_applicable";
-  return { state: "completed", outcome, findings: kept, blockedFindings, missingInputs: [], trace, summary };
+  return { state: "completed", outcome, findings: kept, blockedFindings, missingInputs: [], trace, summary, ...extra };
 }

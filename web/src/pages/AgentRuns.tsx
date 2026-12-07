@@ -22,7 +22,17 @@ export function manualValues(form: Record<string, string>, only?: string[] | nul
     if (!v) continue;
     out[f.name] = f.kind === "number" ? Number(v) : f.kind === "bool" ? v === "true" : v;
   }
+  // Inputs of API call blocks (e.g. patientId, department, date): text.
+  for (const name of apiInputs(only)) {
+    const v = (form[name] ?? "").trim();
+    if (v) out[name] = v;
+  }
   return out;
+}
+
+/** Inputs a version reads that aren't patient fields: the ones its API calls send. */
+export function apiInputs(only?: string[] | null): string[] {
+  return (only ?? []).filter((n) => !FIELDS.some((f) => f.name === n));
 }
 
 
@@ -207,6 +217,11 @@ export function AgentRuns() {
                         onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
                       />
                     )}
+                  </Field>
+                ))}
+                {apiInputs(shownFields).map((name) => (
+                  <Field key={name} label={t(`fields.${name}`, { defaultValue: name })} hint={t("runs.apiInputHint")}>
+                    <input className="input" dir="auto" value={form[name] ?? ""} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
                   </Field>
                 ))}
               </div>

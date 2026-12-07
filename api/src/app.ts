@@ -9,6 +9,10 @@ import { isTransientDbError } from "./db/transient.js";
 import { AgentService } from "./agents/service.js";
 import { registerAgentRoutes } from "./agents/routes.js";
 import { RunService } from "./runtime/service.js";
+import { ConnectionService } from "./connections/service.js";
+import { registerConnectionRoutes } from "./connections/routes.js";
+import { registerMockClinicRoutes } from "./runtime/mockClinic.js";
+import type { CallDeps } from "./runtime/httpCall.js";
 import { registerRunRoutes } from "./runtime/routes.js";
 import { MonitoringService, type AiPrice } from "./runtime/monitoring.js";
 import { ReleaseService } from "./release/service.js";
@@ -45,6 +49,10 @@ export interface AppDeps {
   webDir?: string | null;
   /** Scanned referral → text through CRE's protocol service; null = not set up. */
   creReferral?: CreReferralClient | null;
+  /** Key that encrypts clinic connection credentials (CONNECTION_SECRET_KEY); null = credentials can't be stored. */
+  connectionSecretKey?: Buffer | null;
+  /** Tests: the network used by API call blocks. */
+  httpDeps?: CallDeps;
 }
 
 export function buildApp(deps: AppDeps) {
@@ -120,7 +128,12 @@ export function buildApp(deps: AppDeps) {
 
   app.register(async (scope) => registerKnowledgeRoutes(scope, new KnowledgeService(deps.db), requireUser));
   app.register(async (scope) => registerAgentRoutes(scope, new AgentService(deps.db, deps.ai ? { provider: AI_PROVIDER, deployment: deps.ai.model } : null), requireUser));
-  app.register(async (scope) => registerRunRoutes(scope, new RunService(deps.db, deps.ai ?? null), requireUser, new MonitoringService(deps.db, deps.aiPrice ?? null)));
+  app.register(async (scope) =>
+    registerRunRoutes(scope, new RunService(deps.db, deps.ai ?? null, { secretKey: deps.connectionSecretKey ?? null, deps: deps.httpDeps }), requireUser, new MonitoringService(deps.db, deps.aiPrice ?? null)),
+  );
+  app.register(async (scope) => registerConnectionRoutes(scope, new ConnectionService(deps.db, deps.connectionSecretKey ?? null), requireUser));
+  // Demo clinic API for trying API call blocks (made-up data, demo key).
+  app.register(async (scope) => registerMockClinicRoutes(scope));
   app.register(async (scope) => registerReleaseRoutes(scope, new ReleaseService(deps.db), requireUser));
   };
 

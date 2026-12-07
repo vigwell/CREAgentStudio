@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Activity, Gauge, Library, Loader2, Stethoscope, Workflow } from "lucide-react";
+import { Activity, Gauge, Library, Loader2, PlugZap, Stethoscope, Workflow } from "lucide-react";
 import { AppShell } from "./ui/AppShell";
 import { LanguageMenu } from "./ui/LanguageMenu";
 import { EditorSkeleton, ListPageSkeleton, Skeleton } from "./ui/Skeleton";
@@ -19,6 +19,7 @@ import { AgentsList } from "./pages/AgentsList";
 import { VOICE_AGENTS } from "./features";
 
 import { ClinicProfiles } from "./pages/ClinicProfiles";
+import { Connections } from "./pages/Connections";
 import { AgentRuns } from "./pages/AgentRuns";
 
 type MeState =
@@ -158,6 +159,7 @@ export function App({ initialAccount }: { initialAccount: string | null }) {
   const nav = [
     { to: "/knowledge", label: t("nav.knowledge"), icon: Library, warm: () => prefetch("/knowledge/sources") },
     { to: "/agents", label: t("nav.agents"), icon: Workflow, warm: () => prefetch("/agents") },
+    { to: "/connections", label: t("nav.connections"), icon: PlugZap, warm: () => prefetch("/connections") },
     // Clinic & exam profiles serve voice scheduling only.
     ...(VOICE_AGENTS ? [{ to: "/clinic-profiles", label: t("nav.profiles"), icon: Stethoscope, warm: () => prefetch("/clinic-profiles") }] : []),
     { to: "/runs", label: t("nav.runs"), icon: Activity, warm: () => prefetch("/runs") },
@@ -189,6 +191,7 @@ export function App({ initialAccount }: { initialAccount: string | null }) {
         <Route path="/monitoring" element={<Monitoring />} />
         <Route path="/runs/:runId" element={<RunDetailPage />} />
         <Route path="/clinic-profiles" element={<ClinicProfiles user={user} />} />
+        <Route path="/connections" element={<Connections user={user} />} />
         <Route path="*" element={<Navigate to="/knowledge" replace />} />
       </Routes>
     </AppShell>
