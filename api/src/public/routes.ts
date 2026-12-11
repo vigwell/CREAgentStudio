@@ -81,6 +81,10 @@ export interface PublicDeps {
 export function registerPublicRoutes(app: FastifyInstance, deps: PublicDeps) {
   const jobs = deps.jobs ?? new RunJobs();
 
+  // One database lookup per user per minute (as the Studio's own routes), not one per request.
+  const known = new Map<string, { user: StudioUser | null; until: number }>();
+  const KNOWN_MS = 60_000;
+
   async function runner(req: FastifyRequest): Promise<StudioUser> {
     const token = bearerToken(req.headers.authorization);
     if (!token) throw new AppError(401, "unauthorized", "missing bearer token");
@@ -92,7 +96,14 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicDeps) {
       throw err;
     }
     // Never auto-provision here: running an agent doesn't make anyone a Studio author.
-    const studioUser = await resolveUser(deps.db, identity);
+    const hit = known.get(identity.oid);
+    let studioUser: StudioUser | null;
+    if (hit && hit.until > Date.now()) studioUser = hit.user;
+    else {
+      studioUser = await resolveUser(deps.db, identity);
+      if (known.size > 5000) known.clear();
+      known.set(identity.oid, { user: studioUser, until: Date.now() + KNOWN_MS });
+    }
     if (studioUser) return studioUser;
     if (!deps.runnerTenantId || !deps.creAccess || !(await deps.creAccess.canRunAgents(token))) {
       throw new AppError(403, "no_access", "Agents are not enabled for your user. Ask your organization administrator.");
