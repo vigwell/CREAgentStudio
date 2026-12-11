@@ -5,6 +5,7 @@
  *   GET  /public/agents/:id/schema   inputs, outputs, form or chat
  *   POST /public/agents/:id/runs     start a run → 202 { runId, status: "running" }
  *   GET  /public/runs/:id            running | completed | failed, with the result
+ *   POST /public/referrals/text      scanned referral → text (CRE OCR), for file fields
  *
  * A run takes 10–20 seconds (AI steps), so it runs in the background and the app polls.
  * Access (Jacky, 12 Dec: selected users of a hospital's IT department, not all CRE users):
@@ -24,6 +25,7 @@ import type { RunService } from "../runtime/service.js";
 import { inputsOf, interactionOf, manualValuesFrom, OUTPUTS, shapeResult } from "./schema.js";
 import { buildView } from "./views.js";
 import type { CreAccessClient } from "./creAccess.js";
+import { readReferral, type CreReferralClient } from "../runtime/creReferral.js";
 
 const lower = (x: unknown) => (x ? String(x).toLowerCase() : null);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,6 +72,8 @@ export interface PublicDeps {
   runnerTenantId: string | null;
   /** CRE's own permission check (AGENTS); null = CRE users without a Studio account have no access. */
   creAccess: CreAccessClient | null;
+  /** Scanned referral → text (CRE OCR) for the CRE form's file fields. */
+  creReferral?: CreReferralClient | null;
   jobs?: RunJobs;
 }
 
@@ -160,6 +164,11 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicDeps) {
       });
     reply.code(202);
     return { runId: jobId, status: "running" };
+  });
+
+  app.post("/public/referrals/text", async (req) => {
+    await runner(req);
+    return readReferral(req, deps.creReferral ?? null);
   });
 
   app.get("/public/runs/:id", async (req) => {

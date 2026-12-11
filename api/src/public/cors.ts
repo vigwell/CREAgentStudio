@@ -1,11 +1,11 @@
 /**
  * CORS for the routes other Medilis web apps call from the browser: the public
- * run API and the scanned-referral reader. Only listed origins; bearer tokens
+ * API (agents, runs and the scanned-referral reader). Only listed origins; bearer tokens
  * (no cookies), so credentials are never allowed.
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-const PATHS = ["/public/", "/referrals/text"];
+const PATHS = ["/public/"];
 
 export function corsHook(origins: string[], prefix: string) {
   const allowed = new Set(origins.map((o) => o.replace(/\/+$/, "").toLowerCase()));

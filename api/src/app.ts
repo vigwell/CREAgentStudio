@@ -25,7 +25,7 @@ import type { Db } from "./db/pool.js";
 import { AI_PROVIDER, type AiClient } from "./runtime/aiClient.js";
 import { AuthError, bearerToken, type CreIdentity } from "./auth/creToken.js";
 import { resolveUser, type StudioUser } from "./services/users.js";
-import { REFERRAL_MAX_BYTES, REFERRAL_MAX_FILES, referralType, type CreReferralClient, type ReferralFile } from "./runtime/creReferral.js";
+import { readReferral, type CreReferralClient } from "./runtime/creReferral.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -116,33 +116,14 @@ export function buildApp(deps: AppDeps) {
   app.get("/me", { preHandler: requireUser }, async (req) => ({ user: req.user }));
 
   // Scanned referral → text (CRE OCR, with the user's CRE token). The file isn't stored here.
-  app.post("/referrals/text", { preHandler: requireUser }, async (req) => {
-    if (!deps.creReferral) throw new AppError(503, "ocr_not_configured", "Reading scanned referrals is not set up");
-    const files: ReferralFile[] = [];
-    for await (const part of req.files({ limits: { fileSize: REFERRAL_MAX_BYTES, files: REFERRAL_MAX_FILES } })) {
-      if (!referralType(part.filename)) {
-        await part.toBuffer().catch(() => undefined);
-        throw new AppError(415, "file_type", "Use PDF, JPEG, PNG, GIF or BMP files");
-      }
-      const data = await part.toBuffer().catch(() => {
-        throw new AppError(413, "too_large", "A file is larger than 30 MB");
-      });
-      files.push({ name: part.filename, data });
-    }
-    if (!files.length) throw new AppError(400, "file_required", "Upload a scanned referral (PDF or image)");
-    const token = bearerToken(req.headers.authorization)!;
-    const r = await deps.creReferral.extractText(token, files);
-    // Counts only: no text, no token, no file names.
-    req.log.info({ files: files.length, bytes: files.reduce((n, f) => n + f.data.length, 0), chars: r.text.length }, "referral text read");
-    return { fileId: r.fileId, text: r.text, files: files.map((f) => f.name) };
-  });
+  app.post("/referrals/text", { preHandler: requireUser }, async (req) => readReferral(req, deps.creReferral ?? null));
 
   app.register(async (scope) => registerKnowledgeRoutes(scope, new KnowledgeService(deps.db), requireUser));
   app.register(async (scope) => registerAgentRoutes(scope, new AgentService(deps.db, deps.ai ? { provider: AI_PROVIDER, deployment: deps.ai.model } : null), requireUser));
   const runs = new RunService(deps.db, deps.ai ?? null, { secretKey: deps.connectionSecretKey ?? null, deps: deps.httpDeps });
   app.register(async (scope) => registerRunRoutes(scope, runs, requireUser, new MonitoringService(deps.db, deps.aiPrice ?? null)));
   // Other Medilis apps (CRE) run published agents with the user's CRE sign-in.
-  app.register(async (scope) => registerPublicRoutes(scope, { db: deps.db, verifyToken: deps.verifyToken, runs, runnerTenantId: deps.runnerTenantId ?? null, creAccess: deps.creAccess ?? null, jobs: deps.runJobs }));
+  app.register(async (scope) => registerPublicRoutes(scope, { db: deps.db, verifyToken: deps.verifyToken, runs, runnerTenantId: deps.runnerTenantId ?? null, creAccess: deps.creAccess ?? null, creReferral: deps.creReferral ?? null, jobs: deps.runJobs }));
   app.register(async (scope) => registerConnectionRoutes(scope, new ConnectionService(deps.db, deps.connectionSecretKey ?? null), requireUser));
   // Demo clinic API for trying API call blocks (made-up data, demo key).
   app.register(async (scope) => registerMockClinicRoutes(scope));

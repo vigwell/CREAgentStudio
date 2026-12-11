@@ -20,7 +20,7 @@ export interface InputDef {
   options?: { value: string; label: Labels }[];
   /** longtext: maximum length. */
   maxLength?: number;
-  /** A scanned referral (PDF or image) can be read into this field: POST /referrals/text. */
+  /** A scanned referral (PDF or image) can be read into this field: POST /public/referrals/text. */
   file?: { accept: string; maxMb: number };
   /** Read by API call blocks (clinic APIs). */
   source?: "api";
