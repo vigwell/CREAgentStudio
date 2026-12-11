@@ -80,3 +80,30 @@ describe("scenario tests", () => {
     expect(manifestDiff(null, manifest as unknown as Record<string, unknown>).added.length).toBe(6 + 6);
   });
 });
+
+describe("scenario tests with API call blocks", () => {
+  it("accept the run inputs the API call asks for (e.g. visitDate)", () => {
+    const manifest = {
+      agentId: "a",
+      executionMode: "standalone_cds",
+      scope: {},
+      nodes: [
+        { id: "start", type: "start", label: "Start", executionKind: "deterministic", condition: null, knowledgeRevisionId: null, outputCategories: [] },
+        {
+          id: "slots",
+          type: "http_request",
+          label: "Slots",
+          executionKind: "deterministic",
+          condition: null,
+          knowledgeRevisionId: null,
+          outputCategories: [],
+          http: { connectionId: "c1", method: "GET", path: "/availability", query: [{ name: "date", source: "input", field: "visitDate" }], body: [], response: [] },
+        },
+      ],
+      edges: [{ id: "e1", from: "start", port: "out", to: "slots" }],
+      effectivePolicy: { rules: [] },
+    };
+    const r = runCase(manifest as never, new Map(), { id: "t1", name: "slots", inputs: { manualValues: { visitDate: "2026-12-15" } }, expected: { outcome: "x" } }, "u1");
+    expect(r.problems.find((p) => p.kind === "error")).toBeUndefined();
+  });
+});
