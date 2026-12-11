@@ -5,6 +5,7 @@
  */
 import { execute, type InputSnapshot, type KnowledgeBinding, type Manifest, type RunResult } from "../runtime/engine.js";
 import { factsFromManual } from "../runtime/service.js";
+import { httpInputNames, type HttpConfig } from "../agents/http.js";
 
 export interface TestInputs {
   manualValues: Record<string, unknown>;
@@ -86,7 +87,8 @@ export function runCase(
       caseRef: `test:${tc.id}`,
       requestedAt: now,
       deviceId: tc.inputs.deviceId ?? null,
-      facts: factsFromManual(tc.inputs.manualValues ?? {}, userId, now),
+      // API call blocks ask for their own run inputs (e.g. visitDate), as in a real run.
+      facts: factsFromManual(tc.inputs.manualValues ?? {}, userId, now, manifest.nodes.flatMap((n) => httpInputNames((n as { http?: HttpConfig }).http))),
     };
     actual = actualOf(execute(manifest, snapshot, knowledge));
   } catch (err) {
