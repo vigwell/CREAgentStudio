@@ -7,6 +7,8 @@ import { createPool } from "./db/pool.js";
 import { createAiClient } from "./runtime/aiClient.js";
 import { createCreReferralClient } from "./runtime/creReferral.js";
 import { parseSecretKey } from "./connections/secrets.js";
+import { parseOrigins } from "./public/cors.js";
+import { createCreAccessClient } from "./public/creAccess.js";
 
 const config = loadConfig();
 // The built server (api/dist/server.js) also hosts <repo>/web/dist. In
@@ -26,6 +28,9 @@ const app = buildApp({
   webDir,
   creReferral: createCreReferralClient({ baseUrl: config.CRE_API_BASE_URL }),
   connectionSecretKey: parseSecretKey(config.CONNECTION_SECRET_KEY),
+  runnerTenantId: config.CRE_RUNNER_TENANT_ID ?? null,
+  creAccess: createCreAccessClient({ baseUrl: config.CRE_API_BASE_URL }),
+  corsOrigins: parseOrigins(config.CRE_WEB_ORIGINS),
   aiPrice:
     config.AI_PRICE_INPUT_PER_MTOK != null && config.AI_PRICE_OUTPUT_PER_MTOK != null
       ? { inputPerMTok: config.AI_PRICE_INPUT_PER_MTOK, outputPerMTok: config.AI_PRICE_OUTPUT_PER_MTOK }

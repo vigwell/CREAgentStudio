@@ -14,6 +14,9 @@ import { registerConnectionRoutes } from "./connections/routes.js";
 import { registerMockClinicRoutes } from "./runtime/mockClinic.js";
 import type { CallDeps } from "./runtime/httpCall.js";
 import { registerRunRoutes } from "./runtime/routes.js";
+import { registerPublicRoutes, RunJobs } from "./public/routes.js";
+import { corsHook } from "./public/cors.js";
+import type { CreAccessClient } from "./public/creAccess.js";
 import { MonitoringService, type AiPrice } from "./runtime/monitoring.js";
 import { ReleaseService } from "./release/service.js";
 import { registerReleaseRoutes } from "./release/routes.js";
@@ -53,6 +56,14 @@ export interface AppDeps {
   connectionSecretKey?: Buffer | null;
   /** Tests: the network used by API call blocks. */
   httpDeps?: CallDeps;
+  /** Public run API (CRE): tenant whose published agents CRE users without a Studio account may run; null = Studio users only. */
+  runnerTenantId?: string | null;
+  /** CRE's AGENTS permission check for CRE users without a Studio account; null = no such access. */
+  creAccess?: CreAccessClient | null;
+  /** Web apps allowed to call the API from the browser (CRE), e.g. https://cre.medilis.ai. */
+  corsOrigins?: string[];
+  /** Tests: the public API's run jobs. */
+  runJobs?: RunJobs;
 }
 
 export function buildApp(deps: AppDeps) {
@@ -128,9 +139,10 @@ export function buildApp(deps: AppDeps) {
 
   app.register(async (scope) => registerKnowledgeRoutes(scope, new KnowledgeService(deps.db), requireUser));
   app.register(async (scope) => registerAgentRoutes(scope, new AgentService(deps.db, deps.ai ? { provider: AI_PROVIDER, deployment: deps.ai.model } : null), requireUser));
-  app.register(async (scope) =>
-    registerRunRoutes(scope, new RunService(deps.db, deps.ai ?? null, { secretKey: deps.connectionSecretKey ?? null, deps: deps.httpDeps }), requireUser, new MonitoringService(deps.db, deps.aiPrice ?? null)),
-  );
+  const runs = new RunService(deps.db, deps.ai ?? null, { secretKey: deps.connectionSecretKey ?? null, deps: deps.httpDeps });
+  app.register(async (scope) => registerRunRoutes(scope, runs, requireUser, new MonitoringService(deps.db, deps.aiPrice ?? null)));
+  // Other Medilis apps (CRE) run published agents with the user's CRE sign-in.
+  app.register(async (scope) => registerPublicRoutes(scope, { db: deps.db, verifyToken: deps.verifyToken, runs, runnerTenantId: deps.runnerTenantId ?? null, creAccess: deps.creAccess ?? null, jobs: deps.runJobs }));
   app.register(async (scope) => registerConnectionRoutes(scope, new ConnectionService(deps.db, deps.connectionSecretKey ?? null), requireUser));
   // Demo clinic API for trying API call blocks (made-up data, demo key).
   app.register(async (scope) => registerMockClinicRoutes(scope));
@@ -158,6 +170,8 @@ export function buildApp(deps: AppDeps) {
   });
 
   app.register(multipart);
+  // CRE (another site) calls the public API and the referral reader from the browser.
+  if (deps.corsOrigins?.length) app.addHook("onRequest", corsHook(deps.corsOrigins, webDir ? "/api" : ""));
 
   if (!webDir) {
     app.register(api);
