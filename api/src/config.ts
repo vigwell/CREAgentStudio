@@ -32,6 +32,16 @@ const schema = z.object({
   CRE_API_BASE_URL: z.string().url().default("https://prod-cre-apim.azure-api.net/CreReportingMicroservice"),
   // Encrypts clinic connection credentials (API call blocks): 32 random bytes, base64. Empty = credentials can't be stored.
   CONNECTION_SECRET_KEY: z.string().optional(),
+  // Public run API (CRE "Agents" area): the tenant whose published agents CRE users without a
+  // Studio account may run (default: the Medilis tenant, migration 0005). "none" = only Studio users.
+  CRE_RUNNER_TENANT_ID: z
+    .string()
+    .default("a6da57a3-bfe5-592d-a9a6-6c840a27d7a0")
+    .transform((v) => (v.trim().toLowerCase() === "none" ? "" : v))
+    .transform((v) => (v && v.trim() ? v.trim() : undefined))
+    .pipe(z.string().uuid().optional()),
+  // Web apps that call the public API from the browser (comma-separated origins).
+  CRE_WEB_ORIGINS: z.string().default("https://cre.medilis.ai,https://cre.app-dev.medilis.ai,http://localhost:3000"),
   // Built web app served by this server (web/dist). Empty = API only. Default: ../web/dist when it exists.
   WEB_DIR: z
     .string()

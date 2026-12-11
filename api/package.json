@@ -14,6 +14,7 @@
     "seed:demo": "tsx --env-file-if-exists=../.env scripts/seed-demo.ts",
     "seed:mri": "tsx --env-file-if-exists=../.env scripts/seed-mri.ts",
     "seed:acr": "tsx --env-file-if-exists=../.env scripts/seed-acr.ts",
+    "seed:mri-booking": "tsx --env-file-if-exists=../.env scripts/seed-mri-booking.ts",
     "ai:check": "tsx --env-file-if-exists=../.env scripts/ai-check.ts",
     "set-role": "tsx --env-file-if-exists=../.env scripts/set-role.ts"
   },

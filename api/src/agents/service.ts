@@ -187,6 +187,20 @@ export class AgentService {
     });
   }
 
+  /** How other apps (CRE) show the agent: a form (default) or a chat. Kept in the agent's scope. */
+  async setInteraction(user: StudioUser, agentId: string, interaction: "form" | "chat") {
+    requireRole(user, AUTHORS, "edit agents");
+    return withTenant(this.db, user.tenantId, async (tx) => {
+      const r = await new sql.Request(tx)
+        .input("id", sql.UniqueIdentifier, agentId)
+        .input("value", sql.NVarChar(10), interaction)
+        .query("UPDATE studio.agents SET scope = JSON_MODIFY(scope, '$.interaction', @value) OUTPUT inserted.id WHERE id = @id");
+      if (!r.recordset[0]) throw new AppError(404, "not_found", "Agent not found");
+      await writeAudit(tx, { tenantId: user.tenantId, userId: user.id, action: "agent.interaction_set", entityType: "agent", entityId: agentId, details: { interaction } });
+      return { id: agentId, interaction };
+    });
+  }
+
   /** Save the draft if nobody saved in between (version = what the editor loaded). */
   async saveDraft(user: StudioUser, agentId: string, d: DraftInput) {
     requireRole(user, AUTHORS, "edit agents");

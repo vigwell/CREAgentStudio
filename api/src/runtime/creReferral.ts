@@ -14,7 +14,9 @@
  * keep the OCR text visible so extraction errors can be told from selection
  * errors). Neither the token nor the text is logged.
  */
+import type { FastifyRequest } from "fastify";
 import { AppError } from "../errors.js";
+import { bearerToken } from "../auth/creToken.js";
 
 export const REFERRAL_TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -132,4 +134,26 @@ export function createCreReferralClient(opts: { baseUrl: string; fetchImpl?: typ
       return { fileId, text: withoutWordList(text.trim()) };
     },
   };
+}
+
+/** POST multipart files → { fileId, text, files }: shared by the Studio and the public (CRE) route. */
+export async function readReferral(req: FastifyRequest, client: CreReferralClient | null) {
+  if (!client) throw new AppError(503, "ocr_not_configured", "Reading scanned referrals is not set up");
+  const files: ReferralFile[] = [];
+  for await (const part of req.files({ limits: { fileSize: REFERRAL_MAX_BYTES, files: REFERRAL_MAX_FILES } })) {
+    if (!referralType(part.filename)) {
+      await part.toBuffer().catch(() => undefined);
+      throw new AppError(415, "file_type", "Use PDF, JPEG, PNG, GIF or BMP files");
+    }
+    const data = await part.toBuffer().catch(() => {
+      throw new AppError(413, "too_large", "A file is larger than 30 MB");
+    });
+    files.push({ name: part.filename, data });
+  }
+  if (!files.length) throw new AppError(400, "file_required", "Upload a scanned referral (PDF or image)");
+  const token = bearerToken(req.headers.authorization)!;
+  const r = await client.extractText(token, files);
+  // Counts only: no text, no token, no file names.
+  req.log.info({ files: files.length, bytes: files.reduce((n, f) => n + f.data.length, 0), chars: r.text.length }, "referral text read");
+  return { fileId: r.fileId, text: r.text, files: files.map((f) => f.name) };
 }
