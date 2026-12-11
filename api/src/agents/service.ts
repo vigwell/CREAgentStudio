@@ -201,6 +201,20 @@ export class AgentService {
     });
   }
 
+  /** Whether CRE's Agents area lists the agent (once it has an active version). Kept in the agent's scope. */
+  async setShowInCre(user: StudioUser, agentId: string, show: boolean) {
+    requireRole(user, AUTHORS, "edit agents");
+    return withTenant(this.db, user.tenantId, async (tx) => {
+      const r = await new sql.Request(tx)
+        .input("id", sql.UniqueIdentifier, agentId)
+        .input("value", sql.Bit, show)
+        .query("UPDATE studio.agents SET scope = JSON_MODIFY(scope, '$.showInCre', CAST(@value AS BIT)) OUTPUT inserted.id WHERE id = @id");
+      if (!r.recordset[0]) throw new AppError(404, "not_found", "Agent not found");
+      await writeAudit(tx, { tenantId: user.tenantId, userId: user.id, action: "agent.cre_visibility_set", entityType: "agent", entityId: agentId, details: { showInCre: show } });
+      return { id: agentId, showInCre: show };
+    });
+  }
+
   /** Save the draft if nobody saved in between (version = what the editor loaded). */
   async saveDraft(user: StudioUser, agentId: string, d: DraftInput) {
     requireRole(user, AUTHORS, "edit agents");

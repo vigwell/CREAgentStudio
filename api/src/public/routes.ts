@@ -1,7 +1,8 @@
 /**
  * Public run API for other Medilis apps (CRE "Agents" area), with the user's CRE sign-in:
  *
- *   GET  /public/agents              published agents (an active version, CDS, standalone)
+ *   GET  /public/agents              published agents: an active version, CDS, standalone, and
+ *                                    marked "show in CRE" by the author (PUT /agents/:id/cre)
  *   GET  /public/agents/:id/schema   inputs, outputs, form or chat
  *   POST /public/agents/:id/runs     start a run → 202 { runId, status: "running" }
  *   GET  /public/runs/:id            running | completed | failed, with the result
@@ -106,7 +107,8 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicDeps) {
       const r = await q.query(
         `SELECT a.id, a.name, a.intended_use, a.scope, c.id AS candidate_id, c.candidate_no, c.manifest, c.activated_at
          FROM studio.agents a JOIN studio.agent_candidates c ON c.agent_id = a.id AND c.status = N'active'
-         WHERE a.kind = N'cds' AND a.execution_mode = N'standalone_cds' ${agentId ? "AND a.id = @agent" : ""}
+         WHERE a.kind = N'cds' AND a.execution_mode = N'standalone_cds'
+           AND JSON_VALUE(a.scope, '$.showInCre') = 'true' ${agentId ? "AND a.id = @agent" : ""}
          ORDER BY a.name`,
       );
       return r.recordset as Record<string, unknown>[];

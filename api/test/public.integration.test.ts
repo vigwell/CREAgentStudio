@@ -93,6 +93,9 @@ describe.skipIf(!hasDb)("public run API (XCreAgents)", { timeout: 240_000 }, () 
     expect((await call("approver", "POST", `/candidates/${c1}/approve`)).json().status).toBe("approved");
     expect((await call("approver", "POST", `/candidates/${c1}/activate`)).json().status).toBe("active");
     expect((await call("author", "PUT", `/agents/${agentId}/interaction`, { interaction: "chat" })).json().interaction).toBe("chat");
+    // Active but not marked for CRE: still not listed.
+    expect(((await call("creA", "GET", "/public/agents")).json().agents as { id: string }[]).some((a) => a.id === agentId)).toBe(false);
+    expect((await call("author", "PUT", `/agents/${agentId}/cre`, { showInCre: true })).json().showInCre).toBe(true);
 
     const agent = ((await call("creA", "GET", "/public/agents")).json().agents as { id: string; interaction: string; version: number }[]).find((a) => a.id === agentId)!;
     expect(agent).toMatchObject({ interaction: "chat", version: 1 });
