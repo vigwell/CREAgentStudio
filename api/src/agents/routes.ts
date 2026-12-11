@@ -96,6 +96,7 @@ export function registerAgentRoutes(app: FastifyInstance, service: AgentService,
     return service.create(req.user!, { ...body, scope: body.scope ?? {} });
   });
   app.get("/agents/:id", auth, async (req) => service.get(req.user!, id(req)));
+  app.put("/agents/:id/cre", auth, async (req) => service.setShowInCre(req.user!, id(req), parse(z.object({ showInCre: z.boolean() }), req.body).showInCre));
   app.put("/agents/:id/interaction", auth, async (req) => service.setInteraction(req.user!, id(req), parse(z.object({ interaction: z.enum(["form", "chat"]) }), req.body).interaction));
   app.put("/agents/:id/draft", auth, async (req) => service.saveDraft(req.user!, id(req), parse(Draft, req.body) as DraftInput));
   app.post("/agents/:id/compile", auth, async (req) => service.compileDraft(req.user!, id(req)));
