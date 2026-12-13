@@ -10,7 +10,7 @@
  *
  * A run takes 10–20 seconds (AI steps), so it runs in the background and the app polls.
  * Access (Jacky, 12 Dec: selected users of a hospital's IT department, not all CRE users):
- * Studio users, and CRE users with the AGENTS permission (or CRE admins), checked with CRE.
+ * Studio users, and CRE users with the AI_AGENTS_USE permission (or CRE admins), checked with CRE.
  * Those run the agents of CRE_RUNNER_TENANT_ID; they get no Studio account and see only
  * their own runs.
  */

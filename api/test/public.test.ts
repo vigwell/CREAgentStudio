@@ -154,10 +154,12 @@ describe("run views for CRE pages", () => {
   });
 });
 
-describe("CRE AGENTS permission", () => {
+describe("CRE AI_AGENTS_USE permission", () => {
   it("admins and users with AGENTS; nobody else", () => {
     expect(allowedByValidate({ success: true, user: { isAdmin: true, permissions: [] } })).toBe(true);
-    expect(allowedByValidate({ Success: true, User: { IsAdmin: false, Permissions: ["BASIC", "agents"] } })).toBe(true);
+    expect(allowedByValidate({ Success: true, User: { IsAdmin: false, Permissions: ["BASIC", "ai_agents_use"] } })).toBe(true);
+    expect(allowedByValidate({ success: true, user: { permissions: ["AI_AGENTS_MANAGE"] } })).toBe(true);
+    expect(allowedByValidate({ success: true, user: { permissions: ["AGENTS"] } })).toBe(false);
     expect(allowedByValidate({ success: true, user: { permissions: ["ACR", "PROTOCOLS"] } })).toBe(false);
     expect(allowedByValidate({ success: false, user: { isAdmin: true } })).toBe(false);
     expect(allowedByValidate(null)).toBe(false);
@@ -165,7 +167,7 @@ describe("CRE AGENTS permission", () => {
 
   it("asks CRE with the user's token, caches the answer, fails closed", async () => {
     const calls: string[] = [];
-    let reply: () => Promise<Response> = async () => new Response(JSON.stringify({ success: true, user: { permissions: ["AGENTS"] } }), { status: 200 });
+    let reply: () => Promise<Response> = async () => new Response(JSON.stringify({ success: true, user: { permissions: ["AI_AGENTS_USE"] } }), { status: 200 });
     const client = createCreAccessClient({
       baseUrl: "https://cre.example/Svc/",
       fetchImpl: (async (url: string, init: RequestInit) => {

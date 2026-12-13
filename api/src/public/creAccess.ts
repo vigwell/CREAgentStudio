@@ -1,18 +1,20 @@
 /**
- * Who may run agents from CRE: the CRE users given the AGENTS permission (the
- * selected users of a hospital's IT department), and CRE admins. CRE is the
- * one source of truth: the same check CRE web makes to show its Agents area,
- * read from CRE's TokenValidation/Validate with the user's own token.
+ * Who may run agents from CRE: the CRE users with the AI_AGENTS_USE permission
+ * (Vigen, 13 Dec: CRE's role "AI Agent User", given in the BackOffice to the
+ * selected hospital IT users), and CRE admins. CRE is the one source of truth:
+ * the same check CRE web makes to show its Agents area, read from CRE's
+ * TokenValidation/Validate with the user's own token.
  */
 import { createHash } from "node:crypto";
 
-export const AGENTS_PERMISSION = "AGENTS";
+export const AGENTS_PERMISSION = "AI_AGENTS_USE";
+const RUN_PERMISSIONS = new Set([AGENTS_PERMISSION, "AI_AGENTS_MANAGE"]);
 
 export interface CreAccessClient {
   canRunAgents(token: string): Promise<boolean>;
 }
 
-/** CRE replies { success, user: { isAdmin, permissions[] } } (camel or Pascal case). */
+/** CRE replies { success, user: { isAdmin, permissions[] } } (camel or Pascal case). AI_AGENTS_MANAGE (authoring) also runs. */
 export function allowedByValidate(body: unknown): boolean {
   const b = (body ?? {}) as Record<string, unknown>;
   if ((b.success ?? b.Success) === false) return false;
@@ -20,7 +22,7 @@ export function allowedByValidate(body: unknown): boolean {
   if (!user) return false;
   if ((user.isAdmin ?? user.IsAdmin) === true) return true;
   const perms = user.permissions ?? user.Permissions;
-  return Array.isArray(perms) && perms.some((p) => String(p).toUpperCase() === AGENTS_PERMISSION);
+  return Array.isArray(perms) && perms.some((p) => RUN_PERMISSIONS.has(String(p).toUpperCase()));
 }
 
 export function createCreAccessClient(opts: { baseUrl: string; cacheMs?: number; fetchImpl?: typeof fetch }): CreAccessClient {
