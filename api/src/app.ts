@@ -58,7 +58,7 @@ export interface AppDeps {
   httpDeps?: CallDeps;
   /** Public run API (CRE): tenant whose published agents CRE users without a Studio account may run; null = Studio users only. */
   runnerTenantId?: string | null;
-  /** CRE's AGENTS permission check for CRE users without a Studio account; null = no such access. */
+  /** CRE's AI_AGENTS_USE permission check for CRE users without a Studio account; null = no such access. */
   creAccess?: CreAccessClient | null;
   /** Web apps allowed to call the API from the browser (CRE), e.g. https://cre.medilis.ai. */
   corsOrigins?: string[];

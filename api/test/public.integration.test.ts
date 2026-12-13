@@ -49,7 +49,7 @@ describe.skipIf(!hasDb)("public run API (XCreAgents)", { timeout: 240_000 }, () 
       db,
       logLevel: "silent",
       runnerTenantId: TENANT_A,
-      // CRE's AGENTS permission: A and B have it, C doesn't.
+      // CRE's AI_AGENTS_USE permission: A and B have it, C doesn't.
       creAccess: { canRunAgents: async (token) => token !== "creC" },
       verifyToken: async (token) => {
         const p = (people as Record<string, { oid: string }>)[token];
@@ -125,7 +125,7 @@ describe.skipIf(!hasDb)("public run API (XCreAgents)", { timeout: 240_000 }, () 
   it("no token, bad token, unknown run", async () => {
     expect((await app.inject({ url: "/public/agents" })).statusCode).toBe(401);
     expect((await call("nobody", "GET", "/public/agents")).statusCode).toBe(401);
-    // A CRE user without the AGENTS permission.
+    // A CRE user without the AI_AGENTS_USE permission.
     expect((await call("creC", "GET", "/public/agents")).json().error).toBe("no_access");
     expect((await call("creA", "GET", `/public/runs/${randomUUID()}`)).statusCode).toBe(404);
   });
